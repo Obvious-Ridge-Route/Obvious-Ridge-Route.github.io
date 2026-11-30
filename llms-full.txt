@@ -5,7 +5,7 @@ sitemap: false
 {%- assign agentic = site.data.agentic -%}
 # {{ site.title }}: full text
 
-> {{ site.title }} ({{ site.short_name }}) is a {{ site.location | split: ',' | first }} software studio founded in {{ site.founding_year }} by {{ site.founder }}. It designs and builds secure agentic AI systems and production software. Contact: {{ site.email }}. Website: {{ site.url }}/
+> {{ site.title }} ({{ site.short_name }}) is a {{ site.location | split: ',' | first }} software studio founded in {{ site.founding_year }} by {{ site.founders | array_to_sentence_string }}. It designs and builds secure agentic AI systems and production software. Contact: {{ site.email }}. Website: {{ site.url }}/
 
 ## {{ agentic.page.heading }}
 

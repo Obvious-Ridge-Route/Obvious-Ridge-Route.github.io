@@ -11,7 +11,9 @@ lang: en-US
 
 email: mike@obviousridgeroute.com
 location: Chicago, Illinois
-founder: Mike Reilly
+founders:
+  - Mike Reilly
+  - Roane Draths
 founding_year: 2013
 
 # Topics the structured data lists as what the company knows about.

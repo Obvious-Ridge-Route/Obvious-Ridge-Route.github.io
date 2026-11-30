@@ -77,7 +77,8 @@ describe('Jekyll config', () => {
   });
 
   it('states the company facts used in structured data', () => {
-    assert.ok(site.founder, 'founder is required');
+    assert.ok(Array.isArray(site.founders) && site.founders.length > 0, 'founders must list the founders by name');
+    for (const name of site.founders) assert.ok(typeof name === 'string' && name.trim(), `founder "${name}" needs a name`);
     assert.match(String(site.founding_year), /^\d{4}$/);
     assert.ok(Array.isArray(site.knows_about) && site.knows_about.length > 0, 'knows_about must list topics');
     for (const topic of site.knows_about) assert.equal(typeof topic, 'string');

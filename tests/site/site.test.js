@@ -6,6 +6,8 @@ import { SITE, bannedMatches, builtPages, config, domain, loadPage, projects, re
 
 const pages = builtPages();
 const site = config();
+// The same wording as Jekyll's array_to_sentence_string filter.
+const sentence = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`);
 
 describe('built site', () => {
   it('has a page for the homepage, the 404, and every project', () => {
@@ -111,6 +113,11 @@ for (const path of pages) {
 
     it('uses professional language', () => {
       assert.deepEqual(bannedMatches(document.body.textContent), []);
+    });
+
+    it('names the founders in the footer', () => {
+      const note = document.querySelector('.site-footer__note')?.textContent.replace(/\s+/g, ' ') ?? '';
+      assert.ok(note.includes(`founded in ${site.founding_year} by ${sentence(site.founders)} that`), `footer reads: ${note}`);
     });
 
     it('never shows a sent message before anything is sent', () => {

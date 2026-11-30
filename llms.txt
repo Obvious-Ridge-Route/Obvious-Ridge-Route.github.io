@@ -6,7 +6,7 @@ sitemap: false
 {%- assign archive = site.data.projects | where_exp: "p", "p.featured != true" -%}
 # {{ site.title }}
 
-> {{ site.title }} ({{ site.short_name }}) is a {{ site.location | split: ',' | first }} software studio founded in {{ site.founding_year }} by {{ site.founder }}. It designs and builds secure agentic AI systems, meaning AI agents and multi-step pipelines that read a company's documents and data and return finished work, along with web and mobile products optimized for search engines and AI assistants, and the interfaces around them.
+> {{ site.title }} ({{ site.short_name }}) is a {{ site.location | split: ',' | first }} software studio founded in {{ site.founding_year }} by {{ site.founders | array_to_sentence_string }}. It designs and builds secure agentic AI systems, meaning AI agents and multi-step pipelines that read a company's documents and data and return finished work, along with web and mobile products optimized for search engines and AI assistants, and the interfaces around them.
 
 - Lead capability: agentic AI development. Agents read source documents, extract the work, draft the deliverable, and check it against the source before handing it off.
 - Security: {{ site.data.agentic.security | map: 'body' | join: ' ' }}

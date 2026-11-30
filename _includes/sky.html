@@ -1,0 +1,21 @@
+{%- comment -%}
+  The live night sky behind every page (assets/js/sky.js): a sky canvas, the haze around the
+  summit as a semi-transparent glow layer, and the mountain cut out of the hero photo, sized
+  from _data/ridge.yml (written by scripts/cut_ridge.py). Shown only with JavaScript and
+  WebGL; otherwise each page keeps its photo. The images are lazy so pages without the sky
+  never download them.
+{%- endcomment -%}
+{%- assign ridge = site.data.ridge -%}
+{%- assign ridge_aspect = ridge.width | times: 1.0 | divided_by: ridge.height | round: 4 -%}
+<div class="sky-stage" aria-hidden="true" data-sky-stage
+  data-sky-stars="{{ '/assets/sky/stars.bin' | relative_url }}"
+  data-sky-zones="{{ '/assets/sky/zones.json' | relative_url }}"
+  data-sky-moon="{{ '/assets/sky/moon.webp' | relative_url }}"
+  data-sky-milkyway="{{ '/assets/sky/milkyway-4096.webp' | relative_url }}"
+  data-sky-milkyway-small="{{ '/assets/sky/milkyway-2048.webp' | relative_url }}">
+  <canvas class="sky-stage__sky" data-sky></canvas>
+  <div class="sky-stage__ridge" style="--ridge-aspect: {{ ridge_aspect }}; --ridge-peak-x: {{ ridge.peak_x }}">
+    <img class="sky-stage__glow" src="{{ ridge.glow_src | relative_url }}" width="{{ ridge.glow_width }}" height="{{ ridge.glow_height }}" alt="" loading="lazy" decoding="async" style="left: {{ ridge.glow_left }}%; top: {{ ridge.glow_top }}%; width: {{ ridge.glow_w }}%; height: {{ ridge.glow_h }}%" data-sky-glow>
+    <img class="sky-stage__mountain" src="{{ ridge.src | relative_url }}" srcset="{{ ridge.src_small | relative_url }} {{ ridge.width_small }}w, {{ ridge.src | relative_url }} {{ ridge.width }}w" sizes="(max-width: 767px) 80vh, 89vh" width="{{ ridge.width }}" height="{{ ridge.height }}" alt="" loading="lazy" decoding="async" data-sky-mountain>
+  </div>
+</div>

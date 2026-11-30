@@ -1,0 +1,42 @@
+Sky credits
+===========
+
+The night sky behind the ridge on obviousridgeroute.com is drawn from these sources.
+Positions and timing are calculated in the visitor's browser for their time zone.
+
+Stars (stars.bin)
+  Positions, magnitudes, and colors of stars to magnitude 7.5 from d3-celestial by
+  Olaf Frohn, https://github.com/ofrohn/d3-celestial (commit 7e720a3), derived
+  from XHIP: An Extended Hipparcos Compilation, Anderson E., Francis C. (2012), VizieR
+  V/137D. d3-celestial is distributed under this license:
+
+    Copyright (c) 2015, Olaf Frohn
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+    1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+    2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+    3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Milky Way (milkyway-4096.webp, milkyway-2048.webp)
+  NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.
+  The Milky Way background from Deep Star Maps 2020, https://svs.gsfc.nasa.gov/4851,
+  toned for display.
+
+Moon (moon.webp)
+  NASA's Scientific Visualization Studio. Moon Phase and Libration, 2026,
+  https://svs.gsfc.nasa.gov/5587, frame 59 (the full Moon of 3 January 2026).
+
+Places (zones.json)
+  The IANA Time Zone Database, release 2026f, https://www.iana.org/time-zones,
+  which is in the public domain.
+
+Sun, Moon, and planet positions (computed in assets/js/astro.js)
+  Planets: E. M. Standish, Keplerian Elements for Approximate Positions of the Major
+  Planets, JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/planets/approx_pos.html.
+  Sun and Moon: Jean Meeus, Astronomical Algorithms, second edition (1998).

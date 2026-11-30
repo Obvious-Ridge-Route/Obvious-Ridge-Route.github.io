@@ -6,6 +6,8 @@ import { SITE, bannedMatches, builtPages, config, domain, loadPage, projects, re
 
 const pages = builtPages();
 const site = config();
+// The same wording as Jekyll's array_to_sentence_string filter.
+const sentence = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`);
 
 describe('built site', () => {
   it('has a page for the homepage, the 404, and every project', () => {
@@ -15,7 +17,7 @@ describe('built site', () => {
   });
 
   it('does not publish repository files', () => {
-    for (const path of ['README.html', 'README.md', 'AGENTS.html', 'AGENTS.md', 'package.json', 'Gemfile', 'tests', 'scripts', 'src', 'node_modules', 'feed.xml']) {
+    for (const path of ['README.html', 'README.md', 'AGENTS.html', 'AGENTS.md', 'package.json', 'Gemfile', 'tests', 'scripts', 'src', 'node_modules', 'feed.xml', '.sky-cache']) {
       assert.equal(existsSync(join(SITE, path)), false, `_site/${path} should not be published`);
     }
   });
@@ -54,11 +56,35 @@ for (const path of pages) {
       for (const img of document.querySelectorAll('img')) {
         const src = img.getAttribute('src');
         assert.ok(img.hasAttribute('alt'), `<img src="${src}"> has no alt attribute`);
-        if (!img.classList.contains('brand__mark')) {
+        if (img.closest('[aria-hidden="true"]')) {
+          assert.equal(img.getAttribute('alt'), '', `decorative <img src="${src}"> should have empty alt text`);
+        } else if (!img.classList.contains('brand__mark')) {
           assert.ok(img.getAttribute('alt').trim().length > 0, `<img src="${src}"> needs alt text`);
         }
         assert.ok(resolveSitePath(src), `<img src="${src}"> does not exist in _site`);
+        for (const candidate of (img.getAttribute('srcset') ?? '').split(',').filter((part) => part.trim())) {
+          const url = candidate.trim().split(/\s+/)[0];
+          assert.ok(resolveSitePath(url), `srcset ${url} does not exist in _site`);
+        }
       }
+    });
+
+    it('draws the night sky behind a fixed ridge, keeping the photo for browsers without it', () => {
+      const stage = document.querySelector('[data-sky-stage]');
+      assert.ok(stage, 'missing the sky stage');
+      assert.equal(stage.getAttribute('aria-hidden'), 'true');
+      assert.ok(stage.querySelector('canvas[data-sky]'), 'missing the sky canvas');
+      assert.ok(stage.querySelector('img[data-sky-mountain][srcset]'), 'missing the mountain layer');
+      assert.ok(stage.querySelector('img[data-sky-glow]'), 'missing the glow layer');
+      for (const name of ['data-sky-stars', 'data-sky-zones', 'data-sky-moon', 'data-sky-milkyway', 'data-sky-milkyway-small']) {
+        const url = stage.getAttribute(name);
+        assert.ok(url && resolveSitePath(url), `${name} points to ${url}, which is not in _site`);
+      }
+      assert.ok(document.querySelector('.backdrop'), 'keep the photo backdrop for the fallback');
+      const caption = document.querySelector('.site-footer [data-sky-caption]');
+      assert.ok(caption?.hasAttribute('hidden'), 'the sky caption starts hidden until the sky draws');
+      assert.ok(caption.querySelector('a[href="/assets/sky/CREDITS.txt"]'), 'the caption links to the sky credits');
+      assert.ok(document.querySelector('link[rel="preload"][as="image"][imagesrcset]'), 'preload the mountain layer');
     });
 
     it('links only to pages, files, and sections that exist', () => {
@@ -87,6 +113,11 @@ for (const path of pages) {
 
     it('uses professional language', () => {
       assert.deepEqual(bannedMatches(document.body.textContent), []);
+    });
+
+    it('names the founders in the footer', () => {
+      const note = document.querySelector('.site-footer__note')?.textContent.replace(/\s+/g, ' ') ?? '';
+      assert.ok(note.includes(`founded in ${site.founding_year} by ${sentence(site.founders)} that`), `footer reads: ${note}`);
     });
 
     it('never shows a sent message before anything is sent', () => {

@@ -27,7 +27,7 @@
       "description": {{ site.description | jsonify }},
       "email": {{ site.email | jsonify }},
       "foundingDate": {{ site.founding_year | append: '' | jsonify }},
-      "founder": { "@type": "Person", "name": {{ site.founder | jsonify }} },
+      "founder": [{% for name in site.founders %}{ "@type": "Person", "name": {{ name | jsonify }} }{% unless forloop.last %}, {% endunless %}{% endfor %}],
       "address": {
         "@type": "PostalAddress",
         "addressLocality": "Chicago",

@@ -29,7 +29,9 @@ describe('structured data', () => {
       const [org] = ofType(nodes, 'Organization');
       assert.ok(org, 'missing Organization');
       assert.equal(org.name, site.title);
-      assert.equal(org.founder?.name, site.founder);
+      const founders = [].concat(org.founder ?? []);
+      assert.ok(founders.every((person) => person['@type'] === 'Person'), 'each founder is a Person');
+      assert.deepEqual(founders.map((person) => person.name), site.founders);
       assert.equal(org.foundingDate, String(site.founding_year));
       assert.deepEqual(org.knowsAbout, site.knows_about);
       assert.equal(org.url, `${site.url}/`);

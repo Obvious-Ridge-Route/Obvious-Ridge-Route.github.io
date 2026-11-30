@@ -148,6 +148,14 @@ describe('homepage data', () => {
     assert.equal(frontMatter('agentic-ai.html').permalink, agentic.page_link);
   });
 
+  it('names every founder in the FAQ answer about the studio', () => {
+    const about = yaml('_data/agentic.yml').faq.filter((item) => /\bfounded\b/i.test(item.answer));
+    assert.ok(about.length > 0, 'the FAQ should say who founded the studio');
+    for (const item of about) {
+      for (const name of config().founders) assert.ok(item.answer.includes(name), `"${item.question}" should name ${name}`);
+    }
+  });
+
   it('explains on the Agentic AI page how proprietary data is protected', () => {
     const agentic = yaml('_data/agentic.yml');
     assert.ok(agentic.security_title && agentic.security_intro, 'the security section needs a title and intro');

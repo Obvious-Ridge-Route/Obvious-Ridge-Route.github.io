@@ -140,6 +140,138 @@
       radial-gradient(40rem 30rem at 60% 110%, rgba(86, 140, 222, 0.08), transparent 60%);
   }
 
+  /* Night sky ------------------------------------------------------------------ */
+  /* Fixed behind every page: the live sky (assets/js/sky.js), the haze around the summit,
+     and the mountain on top. Without JavaScript or WebGL (.no-sky), pages keep their photo. */
+  .sky-stage {
+    display: none;
+  }
+
+  .js:not(.no-sky) .sky-stage {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: -1;
+    display: block;
+    height: 100vh;
+    height: 100lvh;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .js:not(.no-sky) .backdrop,
+  .js:not(.no-sky) .hero__ridge,
+  .js:not(.no-sky) .case-hero__ridge,
+  .js:not(.no-sky) .error-page__ridge {
+    display: none;
+  }
+
+  .sky-stage__sky {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 0.9s ease;
+  }
+
+  .sky-stage__sky.is-ready {
+    opacity: 1;
+  }
+
+  /* The mountain's base sits on the bottom edge of every screen. It is sized by the screen's
+     height and placed so the summit lands at --peak-at, but never so far left that its right
+     side would end inside the screen. The layers use the height with the browser bar hidden,
+     so nothing jumps when a phone's address bar slides away. */
+  .sky-stage__ridge {
+    --ridge-h: 32vh;
+    --peak-at: 62vw;
+    position: absolute;
+    bottom: 0;
+    height: var(--ridge-h);
+    width: calc(var(--ridge-h) * var(--ridge-aspect));
+    left: max(
+      calc(var(--peak-at) - var(--ridge-h) * var(--ridge-aspect) * var(--ridge-peak-x)),
+      calc(100vw - var(--ridge-h) * var(--ridge-aspect))
+    );
+  }
+
+  .sky-stage__mountain {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The haze around the summit, semi-transparent, so it lightens the stars behind it. */
+  .sky-stage__glow {
+    position: absolute;
+    max-width: none;
+    mix-blend-mode: screen;
+  }
+
+  @supports (height: 1lvh) {
+    .sky-stage__ridge {
+      --ridge-h: 32lvh;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .sky-stage__ridge {
+      --ridge-h: 40vh;
+      --peak-at: 72vw;
+    }
+
+    @supports (height: 1lvh) {
+      .sky-stage__ridge {
+        --ridge-h: 40lvh;
+      }
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .sky-stage__ridge {
+      --ridge-h: 42vh;
+    }
+
+    @supports (height: 1lvh) {
+      .sky-stage__ridge {
+        --ridge-h: 42lvh;
+      }
+    }
+  }
+
+  /* Phones on their side: a lower summit stays clear of the hero text. */
+  @media (orientation: landscape) and (max-height: 520px) {
+    .sky-stage__ridge {
+      --ridge-h: 30vh;
+    }
+
+    @supports (height: 1lvh) {
+      .sky-stage__ridge {
+        --ridge-h: 30lvh;
+      }
+    }
+  }
+
+  /* The footer sits over the summit at sunrise, so it carries its own soft shade. */
+  .js:not(.no-sky) .site-footer {
+    background: linear-gradient(180deg, rgba(7, 8, 12, 0.35), rgba(7, 8, 12, 0.78) 45%);
+  }
+
+  .sky-caption {
+    @apply text-muted;
+    max-width: 26rem;
+    margin-top: 0.75rem;
+    font-size: 0.8rem;
+    line-height: 1.6;
+  }
+
+  .sky-caption a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
   /* Glass ------------------------------------------------------------------ */
   .glass {
     position: relative;
@@ -492,6 +624,12 @@
     background:
       linear-gradient(90deg, rgba(7, 8, 12, 0.7) 0%, rgba(7, 8, 12, 0.25) 42%, rgba(7, 8, 12, 0) 65%),
       linear-gradient(180deg, rgba(7, 8, 12, 0) 72%, theme('colors.ground') 100%);
+  }
+
+  /* Over the live sky the hero keeps only its side shade for the text; fading its foot to the
+     page color would hide the mountain. */
+  .js:not(.no-sky) .hero__shade {
+    background: linear-gradient(90deg, rgba(7, 8, 12, 0.7) 0%, rgba(7, 8, 12, 0.25) 42%, rgba(7, 8, 12, 0) 65%);
   }
 
   .hero__inner {
@@ -1619,6 +1757,10 @@
     transform: none !important;
   }
 
+  .sky-stage__sky {
+    transition: none;
+  }
+
   .step,
   .step__mark,
   .steps__rail span,
@@ -1627,5 +1769,11 @@
   .cap,
   .more-work__card {
     transition: none;
+  }
+}
+
+@media print {
+  .sky-stage {
+    display: none !important;
   }
 }

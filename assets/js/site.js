@@ -143,6 +143,18 @@ function initParallax() {
   });
 }
 
+// The live night sky loads after the page has, so it never delays the first view.
+function initSky() {
+  if (!document.querySelector('[data-sky-stage]')) return;
+  const start = () =>
+    import('./sky.js')
+      .then((sky) => sky.startSky())
+      .catch(() => root.classList.add('no-sky'));
+  const whenIdle = () => ('requestIdleCallback' in window ? window.requestIdleCallback(start, { timeout: 1200 }) : setTimeout(start, 150));
+  if (document.readyState === 'complete') whenIdle();
+  else window.addEventListener('load', whenIdle, { once: true });
+}
+
 function init() {
   initHeader();
   initMenu();
@@ -151,6 +163,7 @@ function init() {
   initSteps();
   initParallax();
   initContactForm();
+  initSky();
 }
 
 if (document.readyState === 'loading') {

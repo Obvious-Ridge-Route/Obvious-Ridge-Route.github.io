@@ -29,9 +29,9 @@
   summary: Interfaces for operational software with a lot of data on screen, from enterprise tools to data visualization.
   case_study: origin-reports
 
-- title: Web3
-  summary: Protocol, DAO, and NFT products taken from design through a public launch.
-  case_study: sustaindao
+- title: Blockchain and Web3
+  summary: Blockchain and crypto products, from smart contracts and NFT mints to DeFi apps and DAO sites, taken from design through a public launch.
+  case_study: frendao
 
 - title: Business process outsourcing
   summary: Data entry, virtual assistants, and customer and technical support for the work that should not be software.

@@ -114,6 +114,7 @@ describe('homepage data', () => {
     assert.equal(capabilities[0].title, 'Agentic AI development');
     assert.equal(capabilities[0].featured, true);
     assert.equal(capabilities.filter((cap) => cap.featured).length, 1, 'only one capability is the lead');
+    assert.ok(capabilities.some((cap) => /blockchain/i.test(cap.title)), 'keep blockchain among the capabilities');
     const ids = new Set(projects().map((project) => project.id));
     for (const cap of capabilities) {
       assert.ok(cap.title && cap.summary, 'capability needs a title and summary');

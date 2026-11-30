@@ -262,7 +262,7 @@
   category: Charity NFT project
   summary: A charity NFT project that raised funds for a young man in his twenties being treated for cancer.
   intro: FrenDAO raised money for a young man in his twenties being treated for cancer. Supporters connected a crypto wallet, minted a Griffin NFT, and received a physical Griffin plush.
-  role: We designed and built the minting site, from wallet connection through the mint.
+  role: We designed and built the minting site and the NFT smart contract behind it, from wallet connection through the mint.
   link: https://frendao.xyz/
   card:
     src: /assets/images/projects/frendao/card.webp
@@ -274,6 +274,7 @@
     src: /assets/images/projects/frendao/overview.webp
     alt: FrenDAO mint page on mobile with the Griffin NFT
   delivered:
+    - NFT smart contract for the Griffin mint
     - Wallet connection and NFT minting
     - Mint pages for desktop and mobile
 

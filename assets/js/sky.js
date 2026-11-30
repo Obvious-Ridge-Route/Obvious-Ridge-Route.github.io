@@ -119,7 +119,8 @@ uniform vec2 uTan;
 uniform float uPixelRatio;
 uniform float uLimit;
 uniform float uScale;
-uniform vec4 uMoonDisc;
+uniform vec3 uMoonDisc;
+uniform vec3 uMoonLight;
 varying vec3 vColor;
 varying float vCore;
 varying float vHalo;
@@ -141,9 +142,18 @@ void hide() {
 void main() {
   vec3 c = uToCamera * aDir;
   float alt = asin(clamp(dot(c, uZenith), -1.0, 1.0));
-  // Below the horizon, behind the camera, or hidden behind the Moon (xyz its direction, w the
-  // cosine of its drawn radius).
-  if (c.z <= 0.0 || alt < 0.0 || dot(c, uMoonDisc.xyz) > uMoonDisc.w) { hide(); return; }
+  if (c.z <= 0.0 || alt < 0.0) { hide(); return; }
+  // Behind the Moon (its center and drawn radius on the camera plane in uMoonDisc, zero radius
+  // when it is not drawn): hidden by its lit side, and faint through its dark side, so the
+  // disc, drawn three times life size, never cuts a starless hole in the sky.
+  float veil = 1.0;
+  vec2 onMoon = (c.xy / c.z - uMoonDisc.xy) / max(uMoonDisc.z, 1e-6);
+  float r2 = dot(onMoon, onMoon);
+  if (uMoonDisc.z > 0.0 && r2 < 1.0) {
+    float lit = smoothstep(-0.06, 0.1, dot(vec3(onMoon, sqrt(1.0 - r2)), uMoonLight));
+    veil = 0.35 * (1.0 - lit);
+    if (veil <= 0.0) { hide(); return; }
+  }
   // More air to look through near the horizon dims and warms starlight.
   float airmass = 1.0 / (sin(alt) + 0.025);
   float mag = aMag + 0.22 * (airmass - 1.0);
@@ -152,9 +162,9 @@ void main() {
   // Brightness on a log scale, as eyes and cameras see it: about 1 at the faintest
   // visible star and about 14 for Venus. Sizes are in device pixels.
   float b = log2(1.0 + flux);
-  vCore = clamp(0.07 + 0.16 * b, 0.0, 1.0) * uScale * smoothstep(0.04, 0.6, flux);
+  vCore = clamp(0.07 + 0.16 * b, 0.0, 1.0) * uScale * veil * smoothstep(0.04, 0.6, flux);
   vSigma = (0.44 + 0.08 * b) * uPixelRatio;
-  vHalo = clamp((b - 4.0) * 0.045, 0.0, 0.4) * uScale;
+  vHalo = clamp((b - 4.0) * 0.045, 0.0, 0.4) * uScale * veil;
   vHaloSigma = (1.6 + 0.45 * b) * uPixelRatio;
   gl_PointSize = clamp(max(vSigma * 6.0, vHalo > 0.0 ? vHaloSigma * 5.0 : 0.0), 2.0, 64.0);
   vSize = gl_PointSize;
@@ -194,9 +204,10 @@ void main() {
 }`;
 
 // The Moon: NASA's photo inside a round, anti-aliased edge, lit on the Sun's side and added to
-// the sky. The star shader leaves out the stars behind it, so its dark side shows the sky's
-// own color, as the real Moon does. In glow mode it draws a soft halo instead, for the Moon or
-// the Sun, fading to zero before the quad's edge.
+// the sky. Its dark side shows the sky's own color with a little earthshine, brightest when
+// the Moon is a thin crescent, and the star shader lets stars show faintly through it. In glow
+// mode it draws a soft halo instead, for the Moon or the Sun, fading to zero before the quad's
+// edge.
 const DISK_FRAGMENT = `
 precision mediump float;
 varying vec2 vP;
@@ -205,6 +216,7 @@ uniform vec3 uLight;
 uniform float uRotation;
 uniform float uEdge;
 uniform float uBrightness;
+uniform float uEarthshine;
 uniform vec3 uGlowColor;
 uniform float uGlow;
 void main() {
@@ -222,7 +234,7 @@ void main() {
   float s = sin(uRotation);
   vec2 uv = vec2(c * vP.x - s * vP.y, s * vP.x + c * vP.y) * 0.5 + 0.5;
   vec3 photo = texture2D(uMoonMap, vec2(uv.x, 1.0 - uv.y)).rgb;
-  vec3 color = photo * (lit + 0.035) * uBrightness;
+  vec3 color = photo * (lit + uEarthshine) * uBrightness;
   gl_FragColor = vec4(color * mask, mask);
 }`;
 
@@ -414,6 +426,11 @@ async function run(stage, canvas, gl, fail) {
     const twilight = smoothstep(-18, -3, sunSeen.alt);
     const limit = (7.5 - 1.6 * moonSky) * (1 - twilight) - 0.6 * twilight;
     const moonShown = moonMap !== null && moonSeen.alt > -1 && phase.fraction > 0.01;
+    const moonCenter = moonShown ? project(moonSeen.camera, tangents) : null;
+    const moonRadius = Math.tan(MOON_RADIUS * MOON_SCALE) / Math.max(moonSeen.camera[2], 0.2);
+    const toSun = screenDirection(moonSeen.camera, sunSeen.camera, tangents);
+    const phaseAngle = phase.phaseAngle * DEG;
+    const moonLight = [Math.sin(phaseAngle) * toSun[0], Math.sin(phaseAngle) * toSun[1], Math.cos(phaseAngle)];
 
     function seen(position, parallax) {
       const { alt, az } = horizontal(position.ra, position.dec, lst, place.lat);
@@ -448,7 +465,13 @@ async function run(stage, canvas, gl, fail) {
     gl.uniform1f(points.uniforms.uPixelRatio, pixelRatio);
     gl.uniform1f(points.uniforms.uLimit, limit);
     gl.uniform1f(points.uniforms.uScale, 1);
-    gl.uniform4f(points.uniforms.uMoonDisc, ...moonSeen.camera, moonShown ? Math.cos(MOON_RADIUS * MOON_SCALE) : 2);
+    gl.uniform3f(
+      points.uniforms.uMoonDisc,
+      moonCenter ? moonCenter.x * tangents[0] : 0,
+      moonCenter ? moonCenter.y * tangents[1] : 0,
+      moonCenter ? moonRadius : 0,
+    );
+    gl.uniform3fv(points.uniforms.uMoonLight, moonLight);
     bindAttribute(gl, points.attribute('aDir'), starBuffers.dir, 3);
     bindAttribute(gl, points.attribute('aMag'), starBuffers.mag, 1);
     bindAttribute(gl, points.attribute('aColor'), starBuffers.color, 3);
@@ -488,13 +511,12 @@ async function run(stage, canvas, gl, fail) {
     if (moonShown) {
       const moonBrightness = (0.35 + 0.65 * phase.fraction) * (1 - 0.5 * twilight) * smoothstep(-1, 6, moonSeen.alt) + 0.25;
       drawDisk(moonSeen.camera, MOON_RADIUS * MOON_SCALE * 7, { glow: 0.18 * phase.fraction * moonUp, color: [0.62, 0.7, 0.86] });
-      const toSun = screenDirection(moonSeen.camera, sunSeen.camera, tangents);
       const pole = apply(m.dateToCamera, [0, 0, 1]);
       const north = screenDirection(moonSeen.camera, pole, tangents);
-      const angle = phase.phaseAngle * DEG;
-      gl.uniform3f(disk.uniforms.uLight, Math.sin(angle) * toSun[0], Math.sin(angle) * toSun[1], Math.cos(angle));
+      gl.uniform3fv(disk.uniforms.uLight, moonLight);
       gl.uniform1f(disk.uniforms.uRotation, Math.atan2(north[0], north[1]));
       gl.uniform1f(disk.uniforms.uBrightness, Math.min(1, moonBrightness));
+      gl.uniform1f(disk.uniforms.uEarthshine, 0.02 + 0.12 * (1 - phase.fraction) ** 2);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, moonMap);
       gl.uniform1i(disk.uniforms.uMoonMap, 1);

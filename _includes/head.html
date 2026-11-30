@@ -56,10 +56,8 @@
   <link rel="preload" href="{{ '/assets/fonts/poppins-400-latin.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ '/assets/fonts/poppins-600-latin.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M' }}">
-  {%- if page.url == "/" %}
-  <link rel="preload" as="image" href="{{ '/assets/images/ridge.jpg' | relative_url }}" media="(min-width: 1024px)" fetchpriority="high">
-  <link rel="preload" as="image" href="{{ '/assets/images/ridge-1280.jpg' | relative_url }}" media="(max-width: 1023.98px)" fetchpriority="high">
-  {%- endif %}
+  {%- assign ridge = site.data.ridge %}
+  <link rel="preload" as="image" href="{{ ridge.src | relative_url }}" imagesrcset="{{ ridge.src_small | relative_url }} {{ ridge.width_small }}w, {{ ridge.src | relative_url }} {{ ridge.width }}w" imagesizes="(max-width: 767px) 80vh, 89vh" fetchpriority="high">
 
   <script>document.documentElement.classList.add('js');</script>
   <script nomodule>document.documentElement.classList.remove('js');</script>

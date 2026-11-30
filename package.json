@@ -26,6 +26,7 @@
   "homepage": "https://obviousridgeroute.com",
   "license": "UNLICENSED",
   "devDependencies": {
+    "astronomy-engine": "2.1.19",
     "autoprefixer": "^10.6.1",
     "cssnano": "^7.1.9",
     "linkedom": "^0.18.14",

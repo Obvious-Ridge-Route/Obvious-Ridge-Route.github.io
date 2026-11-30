@@ -36,6 +36,16 @@ describe('compiled stylesheet', () => {
     assert.match(css, /prefers-reduced-motion:reduce/);
     assert.match(css, /prefers-reduced-transparency:reduce/);
   });
+
+  it('pins the night sky to the full screen height, with the photo as the fallback', () => {
+    const css = read('assets/css/site.css');
+    assert.match(css, /\.sky-stage\{display:none\}/, 'the sky stays hidden without JavaScript');
+    assert.match(css, /height:100vh;height:100lvh/, 'use 100lvh with a 100vh fallback, so the ridge stays on the bottom edge');
+    assert.match(css, /\.js:not\(\.no-sky\) \.sky-stage\{/, 'the sky shows only when the script has not fallen back');
+    assert.match(css, /\.sky-stage__ridge\{[^}]*bottom:0/, 'the mountain sits on the bottom edge');
+    assert.match(css, /@media print\{[^@]*\.sky-stage\{display:none!important\}/, 'printed pages leave the sky out');
+    assert.doesNotMatch(css, /transition:[^;}]*backdrop-filter/, 'never animate backdrop-filter');
+  });
 });
 
 describe('color tokens', () => {

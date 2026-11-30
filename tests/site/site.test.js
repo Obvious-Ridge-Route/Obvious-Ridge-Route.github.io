@@ -15,7 +15,7 @@ describe('built site', () => {
   });
 
   it('does not publish repository files', () => {
-    for (const path of ['README.html', 'README.md', 'AGENTS.html', 'AGENTS.md', 'package.json', 'Gemfile', 'tests', 'scripts', 'src', 'node_modules', 'feed.xml']) {
+    for (const path of ['README.html', 'README.md', 'AGENTS.html', 'AGENTS.md', 'package.json', 'Gemfile', 'tests', 'scripts', 'src', 'node_modules', 'feed.xml', '.sky-cache']) {
       assert.equal(existsSync(join(SITE, path)), false, `_site/${path} should not be published`);
     }
   });
@@ -54,11 +54,35 @@ for (const path of pages) {
       for (const img of document.querySelectorAll('img')) {
         const src = img.getAttribute('src');
         assert.ok(img.hasAttribute('alt'), `<img src="${src}"> has no alt attribute`);
-        if (!img.classList.contains('brand__mark')) {
+        if (img.closest('[aria-hidden="true"]')) {
+          assert.equal(img.getAttribute('alt'), '', `decorative <img src="${src}"> should have empty alt text`);
+        } else if (!img.classList.contains('brand__mark')) {
           assert.ok(img.getAttribute('alt').trim().length > 0, `<img src="${src}"> needs alt text`);
         }
         assert.ok(resolveSitePath(src), `<img src="${src}"> does not exist in _site`);
+        for (const candidate of (img.getAttribute('srcset') ?? '').split(',').filter((part) => part.trim())) {
+          const url = candidate.trim().split(/\s+/)[0];
+          assert.ok(resolveSitePath(url), `srcset ${url} does not exist in _site`);
+        }
       }
+    });
+
+    it('draws the night sky behind a fixed ridge, keeping the photo for browsers without it', () => {
+      const stage = document.querySelector('[data-sky-stage]');
+      assert.ok(stage, 'missing the sky stage');
+      assert.equal(stage.getAttribute('aria-hidden'), 'true');
+      assert.ok(stage.querySelector('canvas[data-sky]'), 'missing the sky canvas');
+      assert.ok(stage.querySelector('img[data-sky-mountain][srcset]'), 'missing the mountain layer');
+      assert.ok(stage.querySelector('img[data-sky-glow]'), 'missing the glow layer');
+      for (const name of ['data-sky-stars', 'data-sky-zones', 'data-sky-moon', 'data-sky-milkyway', 'data-sky-milkyway-small']) {
+        const url = stage.getAttribute(name);
+        assert.ok(url && resolveSitePath(url), `${name} points to ${url}, which is not in _site`);
+      }
+      assert.ok(document.querySelector('.backdrop'), 'keep the photo backdrop for the fallback');
+      const caption = document.querySelector('.site-footer [data-sky-caption]');
+      assert.ok(caption?.hasAttribute('hidden'), 'the sky caption starts hidden until the sky draws');
+      assert.ok(caption.querySelector('a[href="/assets/sky/CREDITS.txt"]'), 'the caption links to the sky credits');
+      assert.ok(document.querySelector('link[rel="preload"][as="image"][imagesrcset]'), 'preload the mountain layer');
     });
 
     it('links only to pages, files, and sections that exist', () => {

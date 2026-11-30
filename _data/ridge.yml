@@ -1,0 +1,18 @@
+# Written by scripts/cut_ridge.py from assets/images/ridge.jpg. Do not edit by hand.
+src: /assets/images/ridge-layer.webp
+width: 1196
+height: 565
+src_small: /assets/images/ridge-layer-small.webp
+width_small: 598
+height_small: 282
+# Where the summit sits, as fractions of the layer's width and height.
+peak_x: 0.6881
+peak_y: 0.0047
+# The glow layer's box, as percentages of the mountain layer's width and height.
+glow_src: /assets/images/ridge-glow.webp
+glow_width: 396
+glow_height: 336
+glow_left: -32.44
+glow_top: -137.88
+glow_w: 132.44
+glow_h: 237.88

@@ -46,6 +46,13 @@ describe('compiled stylesheet', () => {
     assert.match(css, /@media print\{[^@]*\.sky-stage\{display:none!important\}/, 'printed pages leave the sky out');
     assert.doesNotMatch(css, /transition:[^;}]*backdrop-filter/, 'never animate backdrop-filter');
   });
+
+  it('keeps scrolling free of repaints', () => {
+    const css = read('assets/css/site.css');
+    assert.match(css, /\.sky-stage\.is-drawn \.sky-stage__glow,\.sky-stage\.is-drawn \.sky-stage__mountain\{mix-blend-mode:normal;visibility:hidden\}/, 'the canvas takes over the mountain and glow');
+    assert.match(css, /@supports \(\(animation-timeline:view\(\)\) and \(animation-range:entry\)\)\{@media \(min-width:900px\)\{\.agentic\{view-timeline:--agentic block\}/, 'the steps rail fills on the compositor where it can');
+    assert.doesNotMatch(css.match(/@keyframes pulse\{[^@]*/)?.[0] ?? '', /box-shadow/, 'the launch badge pulse animates transform and opacity only');
+  });
 });
 
 describe('color tokens', () => {

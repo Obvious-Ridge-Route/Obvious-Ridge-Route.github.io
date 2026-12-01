@@ -1,7 +1,18 @@
 // Camera, projection, and lookups for the night sky. Pure functions shared by the renderer
 // (sky.js) and the tests; the shaders in sky.js repeat skyTexCoord() and the projection.
 
-import { DEG, julianDate, localSiderealTime, precessionMatrix, wrap360 } from './astro.js';
+import {
+  DEG,
+  julianDate,
+  localSiderealTime,
+  moonPosition,
+  planetPositions,
+  precessionMatrix,
+  raDec,
+  sunPosition,
+  unitVector,
+  wrap360,
+} from './astro.js';
 
 // The horizon runs along the bottom edge of every screen and the top edge is 75 degrees up,
 // so the camera tilts up by half of that. A rectilinear view keeps the horizon straight.
@@ -105,6 +116,115 @@ export function starColor(bv) {
   const [b1, c1] = STAR_COLORS[i + 1];
   const t = Math.min(1, Math.max(0, (bv - b0) / (b1 - b0)));
   return c0.map((value, k) => 1 - TINT * (1 - (value + t * (c1[k] - value))));
+}
+
+// The CSS filter functions as 3x3 matrices on sRGB values (Filter Effects Level 1), so the
+// canvas can light the mountain exactly as `filter: sepia() saturate() hue-rotate()` did.
+export function sepiaMatrix(amount) {
+  const s = 1 - Math.min(1, Math.max(0, amount));
+  return [
+    [0.393 + 0.607 * s, 0.769 - 0.769 * s, 0.189 - 0.189 * s],
+    [0.349 - 0.349 * s, 0.686 + 0.314 * s, 0.168 - 0.168 * s],
+    [0.272 - 0.272 * s, 0.534 - 0.534 * s, 0.131 + 0.869 * s],
+  ];
+}
+
+export function saturateMatrix(amount) {
+  const s = Math.max(0, amount);
+  return [
+    [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s],
+  ];
+}
+
+export function hueRotateMatrix(degrees) {
+  const [c, s] = [Math.cos(degrees * DEG), Math.sin(degrees * DEG)];
+  return [
+    [0.213 + 0.787 * c - 0.213 * s, 0.715 - 0.715 * c - 0.715 * s, 0.072 - 0.072 * c + 0.928 * s],
+    [0.213 - 0.213 * c + 0.143 * s, 0.715 + 0.285 * c + 0.14 * s, 0.072 - 0.072 * c - 0.283 * s],
+    [0.213 - 0.213 * c - 0.787 * s, 0.715 - 0.715 * c + 0.715 * s, 0.072 + 0.928 * c + 0.072 * s],
+  ];
+}
+
+// Sun, Moon, and planet positions on a two-minute grid across the night, interpolated in
+// between, so a frame costs a few multiplications instead of the full series. The Moon moves
+// about 0.02 degrees in one step, far below a pixel.
+export function createEphemeris(stepMs = 120000) {
+  const cache = new Map();
+  const sample = (index) => {
+    let entry = cache.get(index);
+    if (!entry) {
+      const jd = julianDate(index * stepMs);
+      const sun = sunPosition(jd);
+      const moon = moonPosition(jd);
+      entry = { sun: unitVector(sun.ra, sun.dec), sunDistance: sun.distance, moon: unitVector(moon.ra, moon.dec), moonDistance: moon.distance, moonParallax: moon.parallax, planets: planetPositions(jd) };
+      if (cache.size > 64) cache.clear();
+      cache.set(index, entry);
+    }
+    return entry;
+  };
+  const blend = (a, b, t) => {
+    const v = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const length = Math.hypot(v[0], v[1], v[2]);
+    return [v[0] / length, v[1] / length, v[2] / length];
+  };
+  const mix = (a, b, t) => a + (b - a) * t;
+  return function positions(ms) {
+    const index = Math.floor(ms / stepMs);
+    const t = ms / stepMs - index;
+    const [a, b] = [sample(index), sample(index + 1)];
+    return {
+      sun: { ...raDec(blend(a.sun, b.sun, t)), distance: mix(a.sunDistance, b.sunDistance, t) },
+      moon: { ...raDec(blend(a.moon, b.moon, t)), distance: mix(a.moonDistance, b.moonDistance, t), parallax: mix(a.moonParallax, b.moonParallax, t) },
+      planets: a.planets.map((planet, i) => ({ name: planet.name, j2000: blend(planet.j2000, b.planets[i].j2000, t), magnitude: mix(planet.magnitude, b.planets[i].magnitude, t) })),
+    };
+  };
+}
+
+// Lowers drawing cost only on devices that can't keep up. A frame is late when it takes over
+// 1.6 times the display's frame time (at most 1/60 s). When three quarters of the last 60
+// scrolling frames are late, the level rises: 0 draws everything at full resolution, 1 draws
+// the twilight and Milky Way at half resolution, and 2 and 3 lower the pixel ratio. After 480
+// on-time frames in a row it tries one level lower, and each later try waits twice as long,
+// so it never flickers between levels.
+export function createQualityGovernor({ maxLevel = 3, window: size = 60 } = {}) {
+  let level = 0;
+  let patience = 1;
+  let onTime = 0;
+  let lateCount = 0;
+  const late = [];
+  const intervals = [];
+  const restart = () => {
+    late.length = 0;
+    lateCount = 0;
+    onTime = 0;
+  };
+  return {
+    get level() {
+      return level;
+    },
+    frame(interval) {
+      if (!(interval > 0) || interval > 100) return level;
+      intervals.push(interval);
+      if (intervals.length > 120) intervals.shift();
+      const display = Math.min(1000 / 60, Math.min(...intervals));
+      const isLate = interval > display * 1.6;
+      late.push(isLate);
+      lateCount += isLate ? 1 : 0;
+      if (late.length > size) lateCount -= late.shift() ? 1 : 0;
+      onTime = isLate ? 0 : onTime + 1;
+      if (late.length === size && lateCount >= size * 0.75 && level < maxLevel) {
+        level += 1;
+        restart();
+      } else if (level > 0 && onTime >= 480 * patience) {
+        level -= 1;
+        patience *= 2;
+        restart();
+      }
+      return level;
+    },
+  };
 }
 
 // stars.bin from scripts/build_sky_data.py: J2000 unit vectors, magnitudes, and colors.

@@ -1,31 +1,15 @@
 import { initContactForm } from './contact.js';
+import { onScrollFrame } from './frame.js';
 import { activeStepCount, isStacked, scrollProgress, stackedActiveCount } from './steps.js';
 
 const root = document.documentElement;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const desktop = window.matchMedia('(min-width: 768px)');
 
-function onScrollFrame(callback) {
-  let queued = false;
-  const run = () => {
-    queued = false;
-    callback();
-  };
-  const schedule = () => {
-    if (!queued) {
-      queued = true;
-      requestAnimationFrame(run);
-    }
-  };
-  window.addEventListener('scroll', schedule, { passive: true });
-  window.addEventListener('resize', schedule);
-  callback();
-}
-
 function initHeader() {
   const header = document.querySelector('[data-header]');
   if (!header) return;
-  onScrollFrame(() => header.classList.toggle('is-scrolled', window.scrollY > 8));
+  onScrollFrame({ write: (view) => header.classList.toggle('is-scrolled', view.scrollY > 8) });
 }
 
 function initMenu() {
@@ -112,34 +96,59 @@ function initSteps() {
     return;
   }
 
+  // Where scroll-driven animations work, CSS fills the rail on wide screens (main.css).
+  const cssRail = window.CSS?.supports?.('(animation-timeline: view()) and (animation-range: entry)') ?? false;
+  let near = true;
+  let lit = -1;
+  let filled = '';
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      near = entry.isIntersecting;
+    }, { rootMargin: '50% 0px' }).observe(band);
+  }
+
   list.setAttribute('data-steps-ready', '');
-  onScrollFrame(() => {
-    const tops = steps.map((step) => step.getBoundingClientRect().top);
-    let count;
-    let progress;
-    if (isStacked(tops)) {
-      count = stackedActiveCount(tops, window.innerHeight);
-      progress = count / steps.length;
-    } else {
-      const rect = band.getBoundingClientRect();
-      progress = scrollProgress(rect.top, rect.height, window.innerHeight);
-      count = activeStepCount(progress, steps.length);
-    }
-    steps.forEach((step, index) => step.classList.toggle('is-active', index < count));
-    rail?.style.setProperty('--progress', progress.toFixed(3));
+  onScrollFrame({
+    read: () => (near ? { tops: steps.map((step) => step.getBoundingClientRect().top), band: band.getBoundingClientRect() } : null),
+    write: (view, measured) => {
+      if (!measured) return;
+      const stacked = isStacked(measured.tops);
+      let count;
+      let progress;
+      if (stacked) {
+        count = stackedActiveCount(measured.tops, view.viewportHeight);
+        progress = count / steps.length;
+      } else {
+        progress = scrollProgress(measured.band.top, measured.band.height, view.viewportHeight);
+        count = activeStepCount(progress, steps.length);
+      }
+      if (count !== lit) {
+        steps.forEach((step, index) => step.classList.toggle('is-active', index < count));
+        lit = count;
+      }
+      if (rail && !(cssRail && !stacked)) {
+        const value = progress.toFixed(3);
+        if (value !== filled) rail.style.setProperty('--progress', value);
+        filled = value;
+      }
+    },
   });
 }
 
 function initParallax() {
   const layer = document.querySelector('[data-parallax]');
   if (!layer || reduceMotion.matches) return;
-  onScrollFrame(() => {
-    if (!desktop.matches) {
-      layer.style.transform = '';
-      return;
-    }
-    const shift = Math.min(window.scrollY, 900) * 0.06;
-    layer.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0)`;
+  const sky = document.querySelector('[data-sky-stage]');
+  let shown = null;
+  onScrollFrame({
+    write: (view) => {
+      // The hero photo is hidden while the live sky shows, so it needs no updates then.
+      if (sky && !root.classList.contains('no-sky')) return;
+      const shift = desktop.matches ? Math.min(view.scrollY, 900) * 0.06 : 0;
+      if (shift === shown) return;
+      shown = shift;
+      layer.style.transform = shift ? `translate3d(0, ${shift.toFixed(1)}px, 0)` : '';
+    },
   });
 }
 
@@ -164,6 +173,9 @@ function init() {
   initParallax();
   initContactForm();
   initSky();
+  if (new URLSearchParams(window.location.search).has('sky-debug')) {
+    import('./sky-debug.js').then((debug) => debug.startDebug()).catch(() => {});
+  }
 }
 
 if (document.readyState === 'loading') {

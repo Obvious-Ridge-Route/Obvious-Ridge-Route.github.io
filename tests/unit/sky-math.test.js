@@ -2,17 +2,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { DEG, unitVector } from '../../assets/js/astro.js';
+import { DEG, julianDate, moonPosition, planetPositions, sunPosition, unitVector } from '../../assets/js/astro.js';
 import {
   FALLBACK_PLACE,
   apply,
   cameraMatrix,
   cityName,
+  createEphemeris,
+  createQualityGovernor,
+  hueRotateMatrix,
   multiply,
   parseStars,
   project,
   resolvePlace,
+  saturateMatrix,
   scrollToTime,
+  sepiaMatrix,
   skyMatrices,
   skyTexCoord,
   starColor,
@@ -147,6 +152,107 @@ describe('star catalog', () => {
 
   it('refuses a file in the wrong format', () => {
     assert.throws(() => parseStars(new ArrayBuffer(16)), /wrong format/);
+  });
+});
+
+describe('mountain lighting matrices', () => {
+  const identity = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ];
+  const close = (a, b, label) => a.forEach((row, i) => row.forEach((value, j) => near(value, b[i][j], 1e-9, `${label} [${i}][${j}]`)));
+
+  it('leaves colors alone at the neutral settings, as CSS does', () => {
+    close(sepiaMatrix(0), identity, 'sepia(0)');
+    close(saturateMatrix(1), identity, 'saturate(1)');
+    close(hueRotateMatrix(0), identity, 'hue-rotate(0deg)');
+    close(hueRotateMatrix(360), identity, 'hue-rotate(360deg)');
+  });
+
+  it('matches the Filter Effects spec at full strength', () => {
+    assert.deepEqual(sepiaMatrix(1)[0], [0.393, 0.769, 0.189]);
+    for (const row of saturateMatrix(0)) assert.deepEqual(row, [0.213, 0.715, 0.072]);
+  });
+
+  it('keeps grays gray through saturate and hue-rotate', () => {
+    for (const m of [saturateMatrix(1.7), hueRotateMatrix(-22)]) {
+      for (const row of m) near(row[0] + row[1] + row[2], 1, 1e-9, 'row sum');
+    }
+  });
+});
+
+describe('positions through the night', () => {
+  const positions = createEphemeris();
+  const separation = (a, b) => {
+    const [u, v] = [unitVector(a.ra, a.dec), unitVector(b.ra, b.dec)];
+    return Math.acos(Math.min(1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2])) / DEG;
+  };
+
+  it('stays within a thousandth of a degree of the full calculation', () => {
+    for (let ms = Date.UTC(2026, 10, 30, 23); ms < Date.UTC(2026, 11, 1, 13); ms += 7 * 60000 + 13000) {
+      const jd = julianDate(ms);
+      const got = positions(ms);
+      assert.ok(separation(got.sun, sunPosition(jd)) < 1e-3, 'Sun');
+      assert.ok(separation(got.moon, moonPosition(jd)) < 1e-3, 'Moon');
+      near(got.moon.parallax, moonPosition(jd).parallax, 1e-4, 'Moon parallax');
+      planetPositions(jd).forEach((planet, i) => {
+        const v = got.planets[i].j2000;
+        const angle = Math.acos(Math.min(1, v[0] * planet.j2000[0] + v[1] * planet.j2000[1] + v[2] * planet.j2000[2])) / DEG;
+        assert.ok(angle < 1e-3, planet.name);
+        near(got.planets[i].magnitude, planet.magnitude, 1e-3, `${planet.name} magnitude`);
+      });
+    }
+  });
+});
+
+describe('quality governor', () => {
+  const feed = (governor, interval, frames) => {
+    let level = governor.level;
+    for (let i = 0; i < frames; i += 1) level = governor.frame(interval);
+    return level;
+  };
+
+  it('keeps full quality on a device that holds the frame rate, even with the odd slow frame', () => {
+    const governor = createQualityGovernor();
+    for (let i = 0; i < 3000; i += 1) governor.frame(i % 10 === 0 ? 25 : 8.33);
+    assert.equal(governor.level, 0);
+  });
+
+  it('lowers the cost one level at a time on a device that falls behind', () => {
+    const governor = createQualityGovernor();
+    feed(governor, 8.33, 120);
+    assert.equal(feed(governor, 30, 60), 1);
+    assert.equal(feed(governor, 30, 60), 2);
+    assert.equal(feed(governor, 30, 600), 3);
+  });
+
+  it('counts a 60 Hz display at 60 frames a second as keeping up', () => {
+    const governor = createQualityGovernor();
+    assert.equal(feed(governor, 16.7, 2000), 0);
+  });
+
+  it('treats a steady 30 frames a second as falling behind', () => {
+    const governor = createQualityGovernor();
+    assert.equal(feed(governor, 33.4, 60), 1);
+  });
+
+  it('ignores pauses between scrolls', () => {
+    const governor = createQualityGovernor();
+    assert.equal(feed(governor, 400, 500), 0);
+  });
+
+  it('tries a higher quality again after a long run of on-time frames, waiting longer each time', () => {
+    const governor = createQualityGovernor();
+    feed(governor, 8.33, 120);
+    feed(governor, 30, 60);
+    assert.equal(governor.level, 1);
+    assert.equal(feed(governor, 8.33, 479), 1);
+    assert.equal(feed(governor, 8.33, 1), 0);
+    feed(governor, 30, 60);
+    assert.equal(governor.level, 1);
+    assert.equal(feed(governor, 8.33, 959), 1, 'the second try waits twice as long');
+    assert.equal(feed(governor, 8.33, 1), 0);
   });
 });
 

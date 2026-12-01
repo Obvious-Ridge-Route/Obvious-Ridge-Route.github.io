@@ -1,26 +1,22 @@
 // The live night sky behind the ridge: real stars, the Milky Way, planets, the Moon, and the
 // Sun for the visitor's time zone, from full darkness at the top of the page to sunrise at the
-// bottom. Drawn with WebGL only when the page scrolls or resizes. README "Night sky" explains
-// the data; any failure puts the photo back.
+// bottom, with the mountain and its glow drawn in the same canvas. Drawn with WebGL only when
+// the page scrolls or resizes, and it never writes page styles while scrolling. README
+// "Night sky" explains the data; any failure puts the photo back.
 
-import {
-  DEG,
-  horizontal,
-  julianDate,
-  localSiderealTime,
-  moonIllumination,
-  moonPosition,
-  nightWindow,
-  planetPositions,
-  refraction,
-  sunPosition,
-} from './astro.js';
+import { onScrollFrame, requestFrame } from './frame.js';
+import { DEG, horizontal, julianDate, localSiderealTime, moonIllumination, nightWindow, refraction, sunPosition } from './astro.js';
 import {
   apply,
+  createEphemeris,
+  createQualityGovernor,
+  hueRotateMatrix,
   parseStars,
   project,
   resolvePlace,
+  saturateMatrix,
   scrollToTime,
+  sepiaMatrix,
   skyMatrices,
   smoothstep,
   transpose,
@@ -60,6 +56,7 @@ uniform vec3 uMoon;
 uniform float uMoonSky;
 uniform sampler2D uMilkyWayMap;
 uniform float uMilkyWay;
+uniform float uDither;
 
 // Keep in step with skyTexCoord() in sky-math.js.
 vec2 skyTexCoord(vec3 j) {
@@ -105,8 +102,91 @@ void main() {
   float cap = 0.15 + 0.6 * dawn * exp(-sunAngle / 0.22);
   float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
   color *= min(1.0, cap / max(luminance, 1e-4));
-  color += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
+  color += (hash(gl_FragCoord.xy) - 0.5) / 255.0 * uDither;
   gl_FragColor = vec4(color, 1.0);
+}`;
+
+// Scales a half-resolution sky pass up to the screen, dithering at full resolution. Used only
+// on devices that can't keep up (createQualityGovernor in sky-math.js).
+const UPSAMPLE_FRAGMENT = `
+precision highp float;
+varying vec2 vNdc;
+uniform sampler2D uBackground;
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main() {
+  vec3 color = texture2D(uBackground, vNdc * 0.5 + 0.5).rgb;
+  gl_FragColor = vec4(color + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+}`;
+
+// The mountain and the haze around the summit, cut out of the hero photo with premultiplied
+// alpha. The mountain is lit with the CSS filter chain it used to carry (brightness, then
+// sepia, saturate, and hue-rotate as matrices, clamped after each like CSS), sampled with
+// Catmull-Rom when shown larger than its image so it stays as sharp as the browser's own
+// scaling. The glow is screen-blended over the sky.
+const LAYER_VERTEX = `
+attribute vec2 aCorner;
+uniform vec4 uRect;
+varying vec2 vUv;
+void main() {
+  vUv = vec2(aCorner.x, 1.0 - aCorner.y);
+  gl_Position = vec4(mix(uRect.xy, uRect.zw, aCorner), 0.0, 1.0);
+}`;
+
+const LAYER_FRAGMENT = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uImage;
+uniform vec2 uSize;
+uniform float uSharp;
+uniform float uLit;
+uniform float uBrightness;
+uniform mat3 uSepia;
+uniform mat3 uSaturate;
+uniform mat3 uHue;
+uniform float uOpacity;
+
+vec4 catmullRom(vec2 uv) {
+  vec2 position = uv * uSize;
+  vec2 texel1 = floor(position - 0.5) + 0.5;
+  vec2 f = position - texel1;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 w12 = w1 + w2;
+  vec2 t0 = (texel1 - 1.0) / uSize;
+  vec2 t3 = (texel1 + 2.0) / uSize;
+  vec2 t12 = (texel1 + w2 / w12) / uSize;
+  vec4 c = texture2D(uImage, vec2(t0.x, t0.y)) * w0.x * w0.y
+    + texture2D(uImage, vec2(t12.x, t0.y)) * w12.x * w0.y
+    + texture2D(uImage, vec2(t3.x, t0.y)) * w3.x * w0.y
+    + texture2D(uImage, vec2(t0.x, t12.y)) * w0.x * w12.y
+    + texture2D(uImage, vec2(t12.x, t12.y)) * w12.x * w12.y
+    + texture2D(uImage, vec2(t3.x, t12.y)) * w3.x * w12.y
+    + texture2D(uImage, vec2(t0.x, t3.y)) * w0.x * w3.y
+    + texture2D(uImage, vec2(t12.x, t3.y)) * w12.x * w3.y
+    + texture2D(uImage, vec2(t3.x, t3.y)) * w3.x * w3.y;
+  c = clamp(c, 0.0, 1.0);
+  return vec4(min(c.rgb, vec3(c.a)), c.a);
+}
+
+void main() {
+  vec4 texel = uSharp > 0.5 ? catmullRom(vUv) : texture2D(uImage, vUv);
+  if (texel.a <= 0.0) discard;
+  if (uLit < 0.5) {
+    gl_FragColor = texel * uOpacity;
+    return;
+  }
+  vec3 c = texel.rgb / texel.a;
+  c = clamp(c * uBrightness, 0.0, 1.0);
+  c = clamp(uSepia * c, 0.0, 1.0);
+  c = clamp(uSaturate * c, 0.0, 1.0);
+  c = clamp(uHue * c, 0.0, 1.0);
+  gl_FragColor = vec4(c * texel.a, texel.a);
 }`;
 
 const STAR_VERTEX = `
@@ -238,26 +318,53 @@ void main() {
   gl_FragColor = vec4(color * mask, mask);
 }`;
 
-function compile(gl, vertexSource, fragmentSource) {
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'shader error');
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'link error');
-  const uniforms = {};
-  for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i += 1) {
-    const { name } = gl.getActiveUniform(program, i);
-    uniforms[name] = gl.getUniformLocation(program, name);
-  }
-  return { program, uniforms, attribute: (name) => gl.getAttribLocation(program, name) };
+// Starts every program compiling at once and checks none of them until all are done, so with
+// KHR_parallel_shader_compile the GPU builds them in the background instead of freezing the
+// page. ready() resolves with the linked programs.
+function compilePrograms(gl, sources) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  const built = Object.entries(sources).map(([name, [vertexSource, fragmentSource]]) => {
+    const program = gl.createProgram();
+    const shaders = [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]].map(([type, source]) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      return shader;
+    });
+    gl.linkProgram(program);
+    return { name, program, shaders };
+  });
+  const done = () => !parallel || built.every(({ program }) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR));
+  return {
+    async ready() {
+      while (!done()) await new Promise((resolve) => setTimeout(resolve, 16));
+      const programs = {};
+      for (const { name, program, shaders } of built) {
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          const log = shaders.map((shader) => gl.getShaderInfoLog(shader)).filter(Boolean).join(' ');
+          throw new Error(`${name} shader: ${log || gl.getProgramInfoLog(program) || 'link error'}`);
+        }
+        const uniforms = {};
+        for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i += 1) {
+          const { name: uniform } = gl.getActiveUniform(program, i);
+          uniforms[uniform] = gl.getUniformLocation(program, uniform);
+        }
+        const locations = {};
+        programs[name] = { program, uniforms, attribute: (attribute) => (locations[attribute] ??= gl.getAttribLocation(program, attribute)) };
+      }
+      return programs;
+    },
+  };
 }
 
-const flat = (m) => new Float32Array([m[0][0], m[1][0], m[2][0], m[0][1], m[1][1], m[2][1], m[0][2], m[1][2], m[2][2]]);
+// A row-major 3x3 matrix into the column-major array WebGL expects, reusing `target`.
+function flatInto(target, m) {
+  [target[0], target[1], target[2]] = [m[0][0], m[1][0], m[2][0]];
+  [target[3], target[4], target[5]] = [m[0][1], m[1][1], m[2][1]];
+  [target[6], target[7], target[8]] = [m[0][2], m[1][2], m[2][2]];
+  return target;
+}
 
 function buffer(gl, data, usage = gl.STATIC_DRAW) {
   const id = gl.createBuffer();
@@ -273,24 +380,60 @@ function bindAttribute(gl, location, id, size) {
   gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
 }
 
-function loadImage(src) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`could not load ${src}`));
-    image.src = src;
-  });
+const idle = () =>
+  new Promise((resolve) => ('requestIdleCallback' in window ? window.requestIdleCallback(() => resolve(), { timeout: 300 }) : setTimeout(resolve, 16)));
+
+const whenLoaded = (image) =>
+  image.complete && image.naturalWidth > 0
+    ? Promise.resolve()
+    : new Promise((resolve, reject) => {
+        image.addEventListener('load', () => resolve(), { once: true });
+        image.addEventListener('error', () => reject(new Error(`could not load ${image.src}`)), { once: true });
+      });
+
+// Decodes an image off the main thread where the browser can (createImageBitmap from a blob).
+async function decodeImage(src, premultiply) {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error(`could not load ${src}`);
+  const blob = await response.blob();
+  if ('createImageBitmap' in window) return createImageBitmap(blob, { premultiplyAlpha: premultiply ? 'premultiply' : 'none' });
+  const image = new Image();
+  image.src = URL.createObjectURL(blob);
+  await image.decode();
+  return image;
 }
 
-function texture(gl, image, { repeat = false } = {}) {
+function makeTexture(gl, source, { format, repeat = false, mipmaps = false, premultiply = false }) {
   const id = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, id);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  if (source) {
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiply);
+    gl.texImage2D(gl.TEXTURE_2D, 0, format, format, gl.UNSIGNED_BYTE, source);
+    if (mipmaps) gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return id;
+}
+
+// The 4096-pixel Milky Way goes up in strips of rows while the page is not scrolling
+// (`quiet` resolves then), so no upload ever lands in the middle of a scroll.
+async function uploadInStrips(gl, source, quiet, rows = 128) {
+  if (!('createImageBitmap' in window) || !('close' in source)) return makeTexture(gl, source, { format: gl.RGB, repeat: true });
+  const id = makeTexture(gl, null, { format: gl.RGB, repeat: true });
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, source.width, source.height, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
+  for (let y = 0; y < source.height; y += rows) {
+    await quiet();
+    await idle();
+    const strip = await createImageBitmap(source, 0, y, source.width, Math.min(rows, source.height - y));
+    gl.bindTexture(gl.TEXTURE_2D, id);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGB, gl.UNSIGNED_BYTE, strip);
+    strip.close();
+  }
+  source.close();
   return id;
 }
 
@@ -326,7 +469,10 @@ export async function startSky() {
     if (error) console.warn('Night sky unavailable; showing the photo.', error);
     root.classList.add('no-sky');
   };
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'low-power' });
+  // WebGL 2 where available, for mipmaps on the mountain's odd-sized image; the shaders are
+  // WebGL 1 GLSL, which both versions run.
+  const options = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'low-power' };
+  const gl = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
   if (!gl) return fail();
 
   try {
@@ -340,6 +486,14 @@ async function run(stage, canvas, gl, fail) {
   const params = new URLSearchParams(window.location.search);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const zone = params.get('sky-tz') || Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  const webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+  const compiling = compilePrograms(gl, {
+    sky: [SKY_VERTEX, SKY_FRAGMENT],
+    upsample: [SKY_VERTEX, UPSAMPLE_FRAGMENT],
+    points: [STAR_VERTEX, STAR_FRAGMENT],
+    disk: [DISK_VERTEX, DISK_FRAGMENT],
+    layer: [LAYER_VERTEX, LAYER_FRAGMENT],
+  });
   const [zones, starData] = await Promise.all([
     fetch(stage.dataset.skyZones).then((response) => (response.ok ? response.json() : null)).catch(() => null),
     fetch(stage.dataset.skyStars).then((response) => {
@@ -347,6 +501,7 @@ async function run(stage, canvas, gl, fail) {
       return response.arrayBuffer();
     }),
   ]);
+  const { sky, upsample, points, disk, layer } = await compiling.ready();
   const place = resolvePlace(zone, zones);
   const fixedNight = parseNight(params, place.lon);
   const sunAzimuth = (ms) => {
@@ -360,16 +515,25 @@ async function run(stage, canvas, gl, fail) {
   const mobile = window.matchMedia('(max-width: 767px)').matches;
   const starCount = mobile ? countBrighterThan(stars.magnitudes, 6.5) : stars.count;
 
-  const sky = compile(gl, SKY_VERTEX, SKY_FRAGMENT);
-  const points = compile(gl, STAR_VERTEX, STAR_FRAGMENT);
-  const disk = compile(gl, DISK_VERTEX, DISK_FRAGMENT);
+  const positions = createEphemeris();
+  const governor = createQualityGovernor();
   const triangle = buffer(gl, new Float32Array([-1, -1, 3, -1, -1, 3]));
   const quad = buffer(gl, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
+  const corners = buffer(gl, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]));
   const starBuffers = { dir: buffer(gl, stars.directions), mag: buffer(gl, stars.magnitudes), color: buffer(gl, stars.colors) };
   const planetBuffers = {
     dir: buffer(gl, new Float32Array(15), gl.DYNAMIC_DRAW),
     mag: buffer(gl, new Float32Array(5), gl.DYNAMIC_DRAW),
     color: buffer(gl, new Float32Array(Object.values(PLANET_COLORS).flat())),
+  };
+  const scratch = {
+    planetDir: new Float32Array(15),
+    planetMag: new Float32Array(5),
+    camToJ2000: new Float32Array(9),
+    toCamera: new Float32Array(9),
+    sepia: new Float32Array(9),
+    saturate: new Float32Array(9),
+    hue: new Float32Array(9),
   };
   let moonMap = null;
   let milkyWayMap = null;
@@ -386,6 +550,15 @@ async function run(stage, canvas, gl, fail) {
   let tangents = [1, 1];
   let pixelRatio = 1;
   let azimuth = 180;
+  let level = 0;
+  let background = null;
+  let halfBackground = false;
+  let dirty = true;
+  // The page shows the mountain and glow as images until the canvas has faded in and their
+  // textures are ready; from then on the canvas draws them and the images are hidden.
+  let layers = null;
+  let ownRidge = false;
+  const rects = { mountain: null, glow: null };
 
   function aim() {
     const box = ridgeBox.getBoundingClientRect();
@@ -394,8 +567,26 @@ async function run(stage, canvas, gl, fail) {
     azimuth = viewAzimuth(sunrise, summitX, tangents);
   }
 
+  // A layout rect as a quad in clip space, for the image layers, with its edges on whole
+  // canvas pixels as the browser snaps an image's edges to device pixels.
+  function toClip(rect, frame) {
+    const [sx, sy] = [canvas.width / frame.width, canvas.height / frame.height];
+    const left = Math.round((rect.left - frame.left) * sx);
+    const right = Math.round((rect.right - frame.left) * sx);
+    const top = Math.round((rect.top - frame.top) * sy);
+    const bottom = Math.round((rect.bottom - frame.top) * sy);
+    const clip = new Float32Array([(left / canvas.width) * 2 - 1, 1 - (bottom / canvas.height) * 2, (right / canvas.width) * 2 - 1, 1 - (top / canvas.height) * 2]);
+    return { clip, height: rect.height };
+  }
+
+  // The canvas matches the screen's pixel density up to 3x, so the mountain, stars, and Moon
+  // are as sharp as an image would be. On 3x screens the smooth twilight and Milky Way pass
+  // draws at half that, still above the Milky Way map's own detail. Devices that can't keep
+  // up step down from there (createQualityGovernor in sky-math.js).
   function resize() {
-    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const density = Math.min(window.devicePixelRatio || 1, 3);
+    pixelRatio = density * (level >= 3 ? 0.625 : level >= 2 ? 0.75 : 1);
+    halfBackground = density > 2 || level >= 1;
     const width = Math.max(1, Math.round(canvas.clientWidth * pixelRatio));
     const height = Math.max(1, Math.round(canvas.clientHeight * pixelRatio));
     if (canvas.width !== width || canvas.height !== height) {
@@ -405,19 +596,64 @@ async function run(stage, canvas, gl, fail) {
     gl.viewport(0, 0, width, height);
     tangents = viewTangents(width / height);
     aim();
+    if (ridge && glow) {
+      const frame = canvas.getBoundingClientRect();
+      rects.mountain = toClip(ridge.getBoundingClientRect(), frame);
+      rects.glow = toClip(glow.getBoundingClientRect(), frame);
+      if (layers && ridge.currentSrc && ridge.currentSrc !== layers.mountain.src) loadLayers().catch(() => {});
+    }
+    dirty = true;
   }
 
-  function draw() {
+  function ensureBackground() {
+    const width = Math.ceil(canvas.width / 2);
+    const height = Math.ceil(canvas.height / 2);
+    if (background?.width === width && background.height === height) return background;
+    if (background) {
+      gl.deleteFramebuffer(background.framebuffer);
+      gl.deleteTexture(background.texture);
+    }
+    const texture = makeTexture(gl, null, { format: gl.RGBA });
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    background = { framebuffer, texture, width, height };
+    return background;
+  }
+
+  async function loadLayers() {
+    await Promise.all([whenLoaded(ridge), whenLoaded(glow)]);
+    const load = async (image) => {
+      const src = image.currentSrc || image.src;
+      const source = await decodeImage(src, true);
+      await quiet();
+      const powerOfTwo = (n) => (n & (n - 1)) === 0;
+      const mipmaps = webgl2 || (powerOfTwo(source.width) && powerOfTwo(source.height));
+      const texture = makeTexture(gl, source, { format: gl.RGBA, premultiply: true, mipmaps });
+      const layer = { texture, width: source.width, height: source.height, src };
+      source.close?.();
+      return layer;
+    };
+    const [mountain, haze] = await Promise.all([load(ridge), load(glow)]);
+    if (layers) {
+      gl.deleteTexture(layers.mountain.texture);
+      gl.deleteTexture(layers.glow.texture);
+    }
+    layers = { mountain, glow: haze };
+    dirty = true;
+    requestFrame();
+  }
+
+  function draw(view) {
     if (gl.isContextLost()) return;
-    const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-    const progress = reduceMotion || scrollable <= 0 ? 0 : window.scrollY / scrollable;
+    const scrollable = view.scrollHeight - view.viewportHeight;
+    const progress = reduceMotion || scrollable <= 0 ? 0 : view.scrollY / scrollable;
     const ms = scrollToTime(progress, night);
     const m = skyMatrices(ms, place, azimuth);
-    const jd = julianDate(ms);
-    const lst = localSiderealTime(jd, place.lon);
-
-    const sun = sunPosition(jd);
-    const moon = moonPosition(jd);
+    const { lst } = m;
+    const { sun, moon, planets } = positions(ms);
     const sunSeen = seen(sun, 0);
     const moonSeen = seen(moon, moon.parallax);
     const phase = moonIllumination(sun, moon);
@@ -440,11 +676,18 @@ async function run(stage, canvas, gl, fail) {
       return { alt: apparentAlt, camera: apply(m.camera, enu) };
     }
 
+    const half = halfBackground;
+    if (half) {
+      const target = ensureBackground();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+      gl.viewport(0, 0, target.width, target.height);
+    }
     gl.disable(gl.BLEND);
     gl.useProgram(sky.program);
     bindAttribute(gl, sky.attribute('aPos'), triangle, 2);
     gl.uniform2fv(sky.uniforms.uTan, tangents);
-    gl.uniformMatrix3fv(sky.uniforms.uCamToJ2000, false, flat(transpose(m.j2000ToCamera)));
+    gl.uniform1f(sky.uniforms.uDither, half ? 0 : 1);
+    gl.uniformMatrix3fv(sky.uniforms.uCamToJ2000, false, flatInto(scratch.camToJ2000, transpose(m.j2000ToCamera)));
     gl.uniform3fv(sky.uniforms.uZenith, m.zenith);
     gl.uniform3fv(sky.uniforms.uSun, sunSeen.camera);
     gl.uniform1f(sky.uniforms.uSunAlt, sunSeen.alt);
@@ -455,11 +698,21 @@ async function run(stage, canvas, gl, fail) {
     gl.bindTexture(gl.TEXTURE_2D, milkyWayMap);
     gl.uniform1i(sky.uniforms.uMilkyWayMap, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (half) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.useProgram(upsample.program);
+      bindAttribute(gl, upsample.attribute('aPos'), triangle, 2);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, background.texture);
+      gl.uniform1i(upsample.uniforms.uBackground, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(points.program);
-    gl.uniformMatrix3fv(points.uniforms.uToCamera, false, flat(m.j2000ToCamera));
+    gl.uniformMatrix3fv(points.uniforms.uToCamera, false, flatInto(scratch.toCamera, m.j2000ToCamera));
     gl.uniform3fv(points.uniforms.uZenith, m.zenith);
     gl.uniform2fv(points.uniforms.uTan, tangents);
     gl.uniform1f(points.uniforms.uPixelRatio, pixelRatio);
@@ -477,11 +730,14 @@ async function run(stage, canvas, gl, fail) {
     bindAttribute(gl, points.attribute('aColor'), starBuffers.color, 3);
     gl.drawArrays(gl.POINTS, 0, starCount);
 
-    const planets = planetPositions(jd);
+    planets.forEach((planet, i) => {
+      scratch.planetDir.set(planet.j2000, i * 3);
+      scratch.planetMag[i] = planet.magnitude;
+    });
     gl.bindBuffer(gl.ARRAY_BUFFER, planetBuffers.dir);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(planets.flatMap((planet) => planet.j2000)));
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, scratch.planetDir);
     gl.bindBuffer(gl.ARRAY_BUFFER, planetBuffers.mag);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(planets.map((planet) => planet.magnitude)));
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, scratch.planetMag);
     bindAttribute(gl, points.attribute('aDir'), planetBuffers.dir, 3);
     bindAttribute(gl, points.attribute('aMag'), planetBuffers.mag, 1);
     bindAttribute(gl, points.attribute('aColor'), planetBuffers.color, 3);
@@ -527,35 +783,94 @@ async function run(stage, canvas, gl, fail) {
     // The mountain is lit by the Moon, darkens under starlight, and catches alpenglow as the
     // Sun rises. It dims to under a third behind the page's text, which keeps muted text at
     // 4.5:1 over the brightest moonlit snow. Only the homepage hero leaves it clear of text.
-    const behindText = clearHero ? smoothstep(0.35, 0.95, window.scrollY / window.innerHeight) : 1;
+    const behindText = clearHero ? smoothstep(0.35, 0.95, view.scrollY / view.viewportHeight) : 1;
     const moonlight = phase.fraction * moonUp;
     const dawn = smoothstep(-8, 1, sunSeen.alt);
     const light = (0.8 + 0.2 * moonlight) * (1 - 0.7 * behindText) * (1 + 0.12 * dawn);
-    if (ridge) ridge.style.filter = `brightness(${light.toFixed(3)}) sepia(${(0.32 * dawn).toFixed(3)}) saturate(${(1 + 0.7 * dawn).toFixed(3)}) hue-rotate(${(-22 * dawn).toFixed(1)}deg)`;
-    if (glow) glow.style.opacity = ((0.7 + 0.3 * moonlight) * (1 - 0.6 * behindText) * (1 - 0.4 * dawn)).toFixed(3);
+    const haze = (0.7 + 0.3 * moonlight) * (1 - 0.6 * behindText) * (1 - 0.4 * dawn);
+    if (!ownRidge) {
+      if (ridge) ridge.style.filter = `brightness(${light.toFixed(3)}) sepia(${(0.32 * dawn).toFixed(3)}) saturate(${(1 + 0.7 * dawn).toFixed(3)}) hue-rotate(${(-22 * dawn).toFixed(1)}deg)`;
+      if (glow) glow.style.opacity = haze.toFixed(3);
+      return;
+    }
+
+    gl.useProgram(layer.program);
+    bindAttribute(gl, layer.attribute('aCorner'), corners, 2);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.uniform1i(layer.uniforms.uImage, 2);
+    const drawLayer = (image, rect, { lit, sharp, opacity }) => {
+      gl.bindTexture(gl.TEXTURE_2D, image.texture);
+      gl.uniform4fv(layer.uniforms.uRect, rect.clip);
+      gl.uniform2f(layer.uniforms.uSize, image.width, image.height);
+      gl.uniform1f(layer.uniforms.uSharp, sharp && rect.height * pixelRatio > image.height * 1.02 ? 1 : 0);
+      gl.uniform1f(layer.uniforms.uLit, lit);
+      gl.uniform1f(layer.uniforms.uOpacity, opacity);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE);
+    drawLayer(layers.glow, rects.glow, { lit: 0, sharp: false, opacity: haze });
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1f(layer.uniforms.uBrightness, light);
+    gl.uniformMatrix3fv(layer.uniforms.uSepia, false, flatInto(scratch.sepia, sepiaMatrix(0.32 * dawn)));
+    gl.uniformMatrix3fv(layer.uniforms.uSaturate, false, flatInto(scratch.saturate, saturateMatrix(1 + 0.7 * dawn)));
+    gl.uniformMatrix3fv(layer.uniforms.uHue, false, flatInto(scratch.hue, hueRotateMatrix(-22 * dawn)));
+    drawLayer(layers.mountain, rects.mountain, { lit: 1, sharp: true, opacity: 1 });
+    if (!stage.classList.contains('is-drawn')) stage.classList.add('is-drawn');
   }
 
-  let queued = false;
-  const schedule = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      draw();
-    });
+  const redraw = () => {
+    dirty = true;
+    requestFrame();
   };
 
   resize();
-  draw();
+  draw({ scrollY: window.scrollY, viewportHeight: window.innerHeight, scrollHeight: document.documentElement.scrollHeight });
+  dirty = false;
   canvas.classList.add('is-ready');
   root.dataset.sky = 'ready';
   root.dataset.skyPlace = place.zone;
+  root.dataset.skyQuality = '0';
   showCaption(place, night);
 
-  if (!reduceMotion) window.addEventListener('scroll', schedule, { passive: true });
+  // Draw when the page scrolls or something changed. While scrolling, and for a moment after,
+  // every frame is timed so the quality governor can tell a device that can't keep up.
+  let drawnAt = window.scrollY;
+  let measuring = 0;
+  let lastFrame = 0;
+  let scrolledAt = 0;
+  const quiet = async () => {
+    while (performance.now() - scrolledAt < 250) await new Promise((resolve) => setTimeout(resolve, 100));
+  };
+  onScrollFrame({
+    write: (view) => {
+      const moved = !reduceMotion && view.scrollY !== drawnAt;
+      if (moved) {
+        measuring = view.time + 250;
+        scrolledAt = performance.now();
+      }
+      if (view.time < measuring) {
+        if (lastFrame) {
+          const next = governor.frame(view.time - lastFrame);
+          if (next !== level) {
+            level = next;
+            root.dataset.skyQuality = String(level);
+            resize();
+          }
+        }
+        lastFrame = view.time;
+        requestFrame();
+      } else {
+        lastFrame = 0;
+      }
+      if (!moved && !dirty) return;
+      drawnAt = view.scrollY;
+      dirty = false;
+      draw(view);
+    },
+  });
   window.addEventListener('resize', () => {
     resize();
-    schedule();
+    requestFrame();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || fixedNight || Date.now() < night.end + 1800000) return;
@@ -563,23 +878,41 @@ async function run(stage, canvas, gl, fail) {
     sunrise = sunAzimuth(night.end);
     aim();
     showCaption(place, night);
-    schedule();
+    redraw();
   });
 
-  loadImage(stage.dataset.skyMoon)
-    .then((image) => {
-      moonMap = texture(gl, image);
-      schedule();
+  // The canvas takes over the mountain once it has faded in, in the same frame that hides
+  // the images, so nothing flashes. If the textures can't load, the images stay.
+  const faded = new Promise((resolve) => {
+    if (reduceMotion || getComputedStyle(canvas).transitionDuration === '0s') return resolve();
+    canvas.addEventListener('transitionend', () => resolve(), { once: true });
+    setTimeout(resolve, 1200);
+  });
+  if (ridge && glow) {
+    Promise.all([loadLayers(), faded])
+      .then(() => {
+        ownRidge = true;
+        redraw();
+      })
+      .catch(() => {});
+  }
+
+  decodeImage(stage.dataset.skyMoon, false)
+    .then((source) => {
+      moonMap = makeTexture(gl, source, { format: gl.RGB });
+      source.close?.();
+      redraw();
     })
     .catch(() => {});
 
   const saveData = navigator.connection?.saveData === true;
   if (!saveData) {
     const big = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 && !mobile;
-    loadImage(big ? stage.dataset.skyMilkyway : stage.dataset.skyMilkywaySmall)
-      .then((image) => {
-        milkyWayMap = texture(gl, image, { repeat: true });
-        schedule();
+    decodeImage(big ? stage.dataset.skyMilkyway : stage.dataset.skyMilkywaySmall, false)
+      .then((source) => uploadInStrips(gl, source, quiet))
+      .then((texture) => {
+        milkyWayMap = texture;
+        redraw();
       })
       .catch(() => {});
   }

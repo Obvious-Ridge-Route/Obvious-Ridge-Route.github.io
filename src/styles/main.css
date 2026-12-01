@@ -196,18 +196,42 @@
     );
   }
 
+  /* The first frame already carries the light sky.js will give the mountain on a moonless
+     night: starlight under the homepage hero, dimmed behind text on every other page. The
+     script's exact values then ease in with the sky's fade, so nothing flares and darkens
+     as the sky starts. */
   .sky-stage__mountain {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
+    filter: brightness(0.24);
+    transition: filter 0.9s ease;
   }
 
   /* The haze around the summit, semi-transparent, so it lightens the stars behind it. */
   .sky-stage__glow {
     position: absolute;
     max-width: none;
+    opacity: 0.28;
     mix-blend-mode: screen;
+    transition: opacity 0.9s ease;
+  }
+
+  body:has(.hero) .sky-stage__mountain {
+    filter: brightness(0.8);
+  }
+
+  body:has(.hero) .sky-stage__glow {
+    opacity: 0.7;
+  }
+
+  /* Once the sky canvas draws the mountain and glow (sky.js), the images only hold their
+     place, so scrolling never repaints, filters, or blends them. */
+  .sky-stage.is-drawn .sky-stage__mountain,
+  .sky-stage.is-drawn .sky-stage__glow {
+    visibility: hidden;
+    mix-blend-mode: normal;
   }
 
   @supports (height: 1lvh) {
@@ -850,6 +874,24 @@
   @media (min-width: 900px) {
     .steps {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* Where scroll-driven animations work, the rail fills with the band's own scroll on the
+     compositor, over the same range as scrollProgress() in steps.js, instead of from the
+     script. Stacked steps on narrow screens keep the script's step-by-step fill. */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @media (min-width: 900px) {
+      .agentic {
+        view-timeline: --agentic block;
+      }
+
+      .steps[data-steps-ready] + .steps__rail span {
+        animation: steps-rail 1ms linear both;
+        animation-timeline: --agentic;
+        animation-range: entry 18vh entry calc(75% + 18vh);
+        transition: none;
+      }
     }
   }
 
@@ -1521,11 +1563,20 @@
   }
 
   .launch-badge__dot {
+    position: relative;
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: theme('colors.accent');
-    box-shadow: 0 0 0 0 rgba(142, 200, 255, 0.6);
+  }
+
+  /* The pulse is a ring that grows and fades, transform and opacity only, so it never repaints. */
+  .launch-badge__dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgba(142, 200, 255, 0.6);
     animation: pulse 2.4s ease-out infinite;
   }
 
@@ -1692,12 +1743,24 @@
 
 @keyframes pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(142, 200, 255, 0.6);
+    opacity: 1;
+    transform: scale(1);
   }
 
   70%,
   100% {
-    box-shadow: 0 0 0 10px rgba(142, 200, 255, 0);
+    opacity: 0;
+    transform: scale(3.5);
+  }
+}
+
+@keyframes steps-rail {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
   }
 }
 
@@ -1749,7 +1812,11 @@
     display: none;
   }
 
-  .launch-badge__dot {
+  .launch-badge__dot::after {
+    display: none;
+  }
+
+  .steps__rail span {
     animation: none;
   }
 
@@ -1757,7 +1824,9 @@
     transform: none !important;
   }
 
-  .sky-stage__sky {
+  .sky-stage__sky,
+  .sky-stage__mountain,
+  .sky-stage__glow {
     transition: none;
   }
 

@@ -184,9 +184,20 @@ function initParallax() {
   });
 }
 
-// The live night sky loads after the page has, so it never delays the first view.
+// Arriving from another page of the site, as the pages cross-fade.
+function arrivedFromSite() {
+  try {
+    return document.referrer !== '' && new URL(document.referrer).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+// The live night sky loads after the page has, so it never delays the first view. Moving
+// between pages, it fades back in quickly instead of slowly (main.css).
 function initSky() {
   if (!document.querySelector('[data-sky-stage]')) return;
+  if (arrivedFromSite()) root.classList.add('sky-quick');
   const start = () =>
     import('./sky.js')
       .then((sky) => sky.startSky())

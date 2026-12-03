@@ -179,6 +179,12 @@
     opacity: 1;
   }
 
+  /* Arriving from another page of the site, the stars return quickly rather than with the
+     first visit's slow fade (site.js). */
+  .sky-quick .sky-stage__sky {
+    transition-duration: 0.3s;
+  }
+
   /* The mountain's base sits on the bottom edge of every screen. It is sized by the screen's
      height and placed so the summit lands at --peak-at, but never so far left that its right
      side would end inside the screen. The layers use the height with the browser bar hidden,
@@ -2072,6 +2078,44 @@
   .cap,
   .more-work__card {
     transition: none;
+  }
+}
+
+/* Page transitions between pages of the site: the content cross-fades while the header holds
+   still, and a project's card image glides into its case-study hero. Named groups draw above
+   the page's own snapshot, so the sky stage must never get a name: it would cover the content.
+   The header has one so the gliding image passes under it, as on the page. */
+@view-transition {
+  navigation: auto;
+}
+
+.site-header {
+  view-transition-name: site-header;
+}
+
+::view-transition-group(root) {
+  animation-duration: 0.3s;
+}
+
+::view-transition-group(site-header) {
+  animation: none;
+}
+
+::view-transition-group(*.shot) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(*.shot),
+::view-transition-new(*.shot) {
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
   }
 }
 

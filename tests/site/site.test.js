@@ -258,6 +258,31 @@ describe('example agent run', () => {
   }
 });
 
+describe('page transitions', () => {
+  const transitionNames = (document) =>
+    [...document.querySelectorAll('[style*="view-transition-name"]')].map((element) => element.getAttribute('style').match(/view-transition-name:\s*([^;]+)/)[1].trim());
+
+  for (const path of builtPages()) {
+    it(`${path.replace('_site/', '')} names each gliding element once`, () => {
+      const names = transitionNames(loadPage(path).document);
+      assert.equal(new Set(names).size, names.length, `a repeated view-transition-name cancels the transition: ${names.join(', ')}`);
+      assert.ok(!names.includes('site-header'), 'the header is named in the stylesheet');
+    });
+  }
+
+  it('glides each homepage card image into its case study hero', () => {
+    const { document } = loadPage('_site/index.html');
+    const cards = [...document.querySelectorAll('a.work-card')];
+    assert.ok(cards.length >= 3);
+    for (const card of cards) {
+      const [name] = transitionNames(card);
+      const hero = loadPage(`_site${card.getAttribute('href')}.html`).document.querySelector('.case-figure img');
+      assert.ok(name && hero, `${card.getAttribute('href')} needs a named card image and a hero`);
+      assert.equal(transitionNames(hero.parentElement)[0], name, `${card.getAttribute('href')} hero should share ${name}`);
+    }
+  });
+});
+
 describe('case study galleries', () => {
   for (const project of projects().filter((p) => p.gallery?.length)) {
     it(`${project.id} fills every gallery row`, () => {

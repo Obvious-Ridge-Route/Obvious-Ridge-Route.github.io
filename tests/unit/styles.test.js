@@ -61,6 +61,16 @@ describe('compiled stylesheet', () => {
     assert.doesNotMatch(css.match(/@keyframes pulse\{[^@]*/)?.[0] ?? '', /box-shadow/, 'the launch badge pulse animates transform and opacity only');
   });
 
+  it('cross-fades between pages, with the header held still and the sky stage left unnamed', () => {
+    const css = read('assets/css/site.css');
+    assert.match(css, /@view-transition\{navigation:auto\}/);
+    assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{@view-transition\{navigation:none\}\}/, 'reduced motion turns it off');
+    assert.match(css, /\.site-header\{view-transition-name:site-header\}/, 'the header holds still, above the gliding images');
+    assert.doesNotMatch(css, /\.sky-stage[^{]*\{[^}]*view-transition-name/, 'a named sky stage would draw over the content');
+    assert.match(css, /::view-transition-new\(\.shot\),::view-transition-old\(\.shot\)\{[^}]*object-fit:cover/, 'gliding images keep their proportions');
+    assert.match(css, /\.sky-quick \.sky-stage__sky\{transition-duration:\.3s\}/, 'the stars come back quickly between pages');
+  });
+
   it('plays the example agent run with opacity and transform only, and shows it whole without the script', () => {
     const css = read('assets/css/site.css');
     for (const name of ['run-line', 'run-flag', 'steps-rail']) {

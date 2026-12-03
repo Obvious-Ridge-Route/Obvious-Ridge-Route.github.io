@@ -37,7 +37,7 @@ layout: default
   <div class="container">
     <figure class="frame glass case-figure" data-reveal>
       <div class="frame__media frame__media--wide">
-        <img src="{{ project.hero.src | relative_url }}" alt="{{ project.hero.alt }}" fetchpriority="high" decoding="async">
+        <img src="{{ project.hero.src | relative_url }}" alt="{{ project.hero.alt }}" fetchpriority="high" decoding="async" style="view-transition-name: shot-{{ project.id }}; view-transition-class: shot">
       </div>
     </figure>
   </div>

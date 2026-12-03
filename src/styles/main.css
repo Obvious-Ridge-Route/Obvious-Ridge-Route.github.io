@@ -363,6 +363,33 @@
     }
   }
 
+  /* Moonlight on glass: a soft glow under the pointer, behind the panel's content. It moves
+     only by transform, gets its own layer only while lit, and never moves during a scroll
+     (glow.js). No transform transition, so it never sweeps in from where it last was. */
+  @media (hover: hover) and (pointer: fine) {
+    .glass.sheen::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: -1;
+      width: 30rem;
+      height: 30rem;
+      margin: -15rem 0 0 -15rem;
+      border-radius: 50%;
+      pointer-events: none;
+      background: radial-gradient(closest-side, rgba(142, 200, 255, 0.13), rgba(142, 200, 255, 0.05) 55%, rgba(142, 200, 255, 0));
+      opacity: 0;
+      transform: translate3d(var(--glow-x, 0px), var(--glow-y, 0px), 0);
+      transition: opacity 0.45s ease;
+    }
+
+    .glass.sheen.is-lit::before {
+      opacity: 1;
+      will-change: transform;
+    }
+  }
+
   /* Type --------------------------------------------------------------------- */
   .eyebrow {
     @apply font-mono text-accent;
@@ -1777,7 +1804,8 @@
     animation: none;
   }
 
-  .sheen::after {
+  .sheen::after,
+  .glass.sheen::before {
     display: none;
   }
 

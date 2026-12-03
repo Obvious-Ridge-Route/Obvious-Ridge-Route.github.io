@@ -1,11 +1,12 @@
-# Header, mobile menu, and footer links. Use /#section for homepage sections
-# and /page for pages.
+# Header, mobile menu, and footer links, in the order their sections appear on the homepage.
+# Use /#section for homepage sections and /page for pages. The header's "Start a project"
+# button also goes to /#contact; the Contact link is kept for visitors looking for it.
 
-- label: Work
-  href: /#work
 - label: Agentic AI
   href: /agentic-ai
 - label: Capabilities
   href: /#capabilities
+- label: Work
+  href: /#work
 - label: Contact
   href: /#contact

@@ -60,6 +60,18 @@ describe('compiled stylesheet', () => {
     assert.match(css, /@supports \(\(animation-timeline:view\(\)\) and \(animation-range:entry\)\)\{@media \(min-width:900px\)\{\.agentic\{view-timeline:--agentic block\}/, 'the steps rail fills on the compositor where it can');
     assert.doesNotMatch(css.match(/@keyframes pulse\{[^@]*/)?.[0] ?? '', /box-shadow/, 'the launch badge pulse animates transform and opacity only');
   });
+
+  it('lets moonlight follow the pointer on glass by transform alone, for fine pointers only', () => {
+    const css = read('assets/css/site.css');
+    const block = css.match(/@media \(hover:hover\) and \(pointer:fine\)\{\.glass\.sheen:before\{([^}]*)\}/);
+    assert.ok(block, 'the glow belongs to screens with a fine pointer');
+    const glow = block[1];
+    assert.match(glow, /transform:translate3d\(var\(--glow-x,0\),var\(--glow-y,0\),0\)/, 'the glow moves by transform');
+    assert.match(glow, /transition:opacity \.45s ease(;|$)/, 'only its opacity transitions, so it never sweeps in');
+    assert.match(glow, /z-index:-1/, 'it sits behind the panel content');
+    assert.match(css, /\.glass\.sheen\.is-lit:before\{opacity:1;will-change:transform\}/, 'only the lit panel gets its own layer');
+    assert.match(css, /prefers-reduced-motion:reduce\)\{[^@]*\.glass\.sheen:before,[^{]*\{display:none\}/, 'reduced motion turns it off');
+  });
 });
 
 describe('color tokens', () => {

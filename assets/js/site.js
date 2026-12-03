@@ -1,5 +1,6 @@
 import { initContactForm } from './contact.js';
-import { onScrollFrame } from './frame.js';
+import { onScrollFrame, requestFrame } from './frame.js';
+import { initGlassGlow } from './glow.js';
 import { activeStepCount, isStacked, scrollProgress, stackedActiveCount } from './steps.js';
 
 const root = document.documentElement;
@@ -169,6 +170,7 @@ function init() {
   initMenu();
   initReveal();
   initSheenOnce();
+  initGlassGlow({ onScrollFrame, requestFrame });
   initSteps();
   initParallax();
   initContactForm();

@@ -1624,37 +1624,6 @@
     }
   }
 
-  .io {
-    display: grid;
-    gap: 2rem;
-    padding: clamp(1.5rem, 4vw, 3rem);
-  }
-
-  .io__title {
-    margin-bottom: 1.25rem;
-    font-size: clamp(1.3rem, 2.2vw, 1.7rem);
-  }
-
-  @media (min-width: 768px) {
-    .io {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-  }
-
-  .chip {
-    padding: 0.5rem 0.95rem;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    background-color: rgba(255, 255, 255, 0.04);
-    font-size: 0.9rem;
-  }
-
   .faq {
     padding: 0.5rem clamp(0.75rem, 2vw, 1.5rem);
   }

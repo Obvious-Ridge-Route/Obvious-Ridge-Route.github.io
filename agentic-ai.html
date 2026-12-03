@@ -2,10 +2,9 @@
 layout: default
 permalink: /agentic-ai
 service: agentic-ai
-last_modified_at: 2026-11-30
+last_modified_at: 2026-12-02
 ---
 {%- assign agentic = site.data.agentic -%}
-{%- assign proof = site.data.projects | where: "id", "sitespecs-ai" | first -%}
 
 <article class="service">
   <header class="case-hero">
@@ -21,7 +20,7 @@ last_modified_at: 2026-11-30
       <p class="lead case-hero__lead">{{ agentic.page.lead }}</p>
       <div class="actions">
         <a class="btn btn--primary sheen" href="{{ '/#contact' | relative_url }}">Start a project</a>
-        <a class="btn btn--ghost" href="{{ agentic.proof_link | relative_url }}">See SiteSpecs AI</a>
+        <a class="btn btn--ghost" href="#method">{{ agentic.page_label }}</a>
       </div>
     </div>
   </header>
@@ -36,48 +35,29 @@ last_modified_at: 2026-11-30
           <p class="lead">{{ agentic.body }}</p>
         </div>
         {% include agentic-steps.html %}
+        <p class="agentic__proof">
+          <a class="link-arrow" href="{{ agentic.proof_link | relative_url }}">{{ agentic.proof_label }}</a>
+        </p>
       </div>
     </div>
   </section>
 
-  <section class="section section--tight" aria-labelledby="uses-title">
+  <section class="section section--tight" id="method" aria-labelledby="method-title">
     <div class="container">
       <header class="section-head" data-reveal>
-        <p class="eyebrow">Use cases</p>
-        <h2 id="uses-title">{{ agentic.use_cases_title }}</h2>
-        <p class="lead section-head__lead">{{ agentic.use_cases_intro }}</p>
+        <p class="eyebrow">How we work</p>
+        <h2 id="method-title">{{ agentic.method_title }}</h2>
+        <p class="lead section-head__lead">{{ agentic.method_intro }}</p>
       </header>
-      <ul class="use-grid">
-        {%- for item in agentic.use_cases %}
-        <li class="use glass sheen" data-reveal style="--reveal-delay: {{ forloop.index0 | modulo: 3 | times: 70 }}ms">
-          <h3 class="use__title">{{ item.title }}</h3>
-          <p class="use__body">{{ item.body }}</p>
+      <ol class="process">
+        {%- for item in agentic.method %}
+        <li class="process__item" data-reveal style="--reveal-delay: {{ forloop.index0 | modulo: 3 | times: 90 }}ms">
+          <span class="process__num">{{ forloop.index | prepend: '0' }}</span>
+          <h3 class="process__title">{{ item.title }}</h3>
+          <p class="process__body">{{ item.body }}</p>
         </li>
         {%- endfor %}
-      </ul>
-    </div>
-  </section>
-
-  <section class="section section--tight" aria-labelledby="connects-title">
-    <div class="container">
-      <div class="io glass" data-reveal>
-        <div class="io__col">
-          <h2 class="io__title" id="connects-title">{{ agentic.connects_title }}</h2>
-          <ul class="ticks">
-            {%- for item in agentic.connects %}
-            <li>{{ item }}</li>
-            {%- endfor %}
-          </ul>
-        </div>
-        <div class="io__col">
-          <h2 class="io__title">{{ agentic.outputs_title }}</h2>
-          <ul class="chips">
-            {%- for item in agentic.outputs %}
-            <li class="chip">{{ item }}</li>
-            {%- endfor %}
-          </ul>
-        </div>
-      </div>
+      </ol>
     </div>
   </section>
 
@@ -96,33 +76,6 @@ last_modified_at: 2026-11-30
         </li>
         {%- endfor %}
       </ul>
-    </div>
-  </section>
-
-  <section class="section section--tight" aria-labelledby="engagement-title">
-    <div class="container">
-      <header class="section-head" data-reveal>
-        <p class="eyebrow">How we work</p>
-        <h2 id="engagement-title">How an engagement runs</h2>
-      </header>
-      <ol class="process">
-        {%- for item in site.data.process %}
-        <li class="process__item" data-reveal style="--reveal-delay: {{ forloop.index0 | times: 90 }}ms">
-          <span class="process__num">{{ forloop.index | prepend: '0' }}</span>
-          <h3 class="process__title">{{ item.title }}</h3>
-          <p class="process__body">{{ item.body }}</p>
-        </li>
-        {%- endfor %}
-      </ol>
-    </div>
-  </section>
-
-  <section class="section section--tight" aria-labelledby="proof-title">
-    <div class="container">
-      <h2 class="case-section-title" id="proof-title" data-reveal>In production</h2>
-      <div class="work-grid work-grid--rest-0">
-        {% include work-card.html project=proof lead=true %}
-      </div>
     </div>
   </section>
 

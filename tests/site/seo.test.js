@@ -140,6 +140,15 @@ describe('files for crawlers and AI assistants', () => {
     }
   });
 
+  it('gives AI assistants our method for building agents', () => {
+    const llms = built('llms.txt');
+    const full = built('llms-full.txt');
+    const agentic = yaml('_data/agentic.yml');
+    assert.ok(full.includes(`### ${agentic.method_title}`), 'llms-full.txt is missing the method');
+    for (const item of agentic.method) assert.ok(full.includes(`${item.title}: ${item.body}`), `llms-full.txt is missing the ${item.title} step`);
+    assert.ok(llms.includes(agentic.method_intro), 'llms.txt is missing the method');
+  });
+
   it('renders the text files completely, in a professional voice', () => {
     for (const file of ['llms.txt', 'llms-full.txt', 'robots.txt']) {
       const text = built(file);

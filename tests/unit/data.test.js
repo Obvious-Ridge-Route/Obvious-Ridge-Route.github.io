@@ -138,8 +138,9 @@ describe('homepage data', () => {
     const agentic = yaml('_data/agentic.yml');
     assert.ok(titleFits(agentic.page.seo_title));
     assert.ok(descriptionFits(agentic.page.description), `description is ${agentic.page.description.length} characters`);
-    assert.ok(agentic.use_cases.length >= 3);
-    for (const item of agentic.use_cases) assert.ok(item.title && item.body);
+    assert.ok(agentic.method_title && agentic.method_intro, 'the method needs a title and intro');
+    assert.equal(agentic.method?.length, 6, 'the method runs in six steps, two rows of three');
+    for (const item of agentic.method) assert.ok(item.title && item.body);
     assert.ok(agentic.faq.length >= 5);
     for (const item of agentic.faq) {
       assert.match(item.question, /\?$/, `"${item.question}" should be a question`);

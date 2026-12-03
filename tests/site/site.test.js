@@ -220,6 +220,26 @@ describe('Agentic AI page', () => {
     const titles = [...section.querySelectorAll('.use h3')].map((title) => title.textContent.trim());
     assert.deepEqual(titles, agentic.security.map((item) => item.title));
   });
+
+  it('walks through our method, linked from the hero', () => {
+    const { document } = loadPage('_site/agentic-ai.html');
+    const agentic = yaml('_data/agentic.yml');
+    const method = document.getElementById('method');
+    assert.ok(method, 'missing the #method section');
+    assert.equal(method.querySelector('h2')?.textContent.trim(), agentic.method_title);
+    const titles = [...method.querySelectorAll('.process__title')].map((title) => title.textContent.trim());
+    assert.deepEqual(titles, agentic.method.map((item) => item.title));
+    assert.ok(document.querySelector('.case-hero a[href="#method"]'), 'the hero should link to the method');
+  });
+
+  it('stays general, with one link to the SiteSpecs AI case study', () => {
+    const { document } = loadPage('_site/agentic-ai.html');
+    const article = document.querySelector('article.service').cloneNode(true);
+    const links = [...article.querySelectorAll('a[href*="sitespecs"]')];
+    assert.deepEqual(links.map((link) => link.getAttribute('href')), ['/sitespecs-ai']);
+    for (const link of links) link.remove();
+    assert.doesNotMatch(article.textContent, /site ?specs|construction/i, 'describe agentic AI in general, not one project');
+  });
 });
 
 describe('case study galleries', () => {

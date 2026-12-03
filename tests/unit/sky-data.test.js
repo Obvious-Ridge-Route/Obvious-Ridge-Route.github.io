@@ -113,8 +113,8 @@ describe('sky download budgets', () => {
   it('keeps the place lookup and the sky scripts small once compressed', () => {
     const gz = (path) => gzipSync(bytes(path), { level: 9 }).length;
     assert.ok(gz('assets/sky/zones.json') <= 10 * KB, 'zones.json');
-    const scripts = ['assets/js/astro.js', 'assets/js/sky-math.js', 'assets/js/sky.js'].reduce((total, path) => total + gz(path), 0);
-    assert.ok(scripts <= 24 * KB, `sky scripts are ${Math.round(scripts / KB)} KB compressed`);
+    const scripts = ['assets/js/astro.js', 'assets/js/sky-math.js', 'assets/js/sky.js', 'assets/js/meteors.js'].reduce((total, path) => total + gz(path), 0);
+    assert.ok(scripts <= 28 * KB, `sky scripts are ${(scripts / KB).toFixed(1)} KB compressed`);
   });
 
   it('loads the sky script only after the page, never in the first download', () => {

@@ -149,6 +149,19 @@ describe('homepage data', () => {
     assert.equal(frontMatter('agentic-ai.html').permalink, agentic.page_link);
   });
 
+  it('labels the example agent run as an example and keeps its tags known', () => {
+    const { run } = yaml('_data/agentic.yml');
+    assert.match(run.eyebrow, /example/i, 'the run is an illustration and says so');
+    assert.match(run.label, /example/i);
+    const tags = Object.keys(run.tags).sort();
+    assert.deepEqual(tags, ['answered', 'auto', 'done', 'review']);
+    assert.ok(run.lines.length >= 5 && run.lines.length <= 9, 'long enough to show the work, short enough to watch');
+    for (const line of run.lines) assert.ok(tags.includes(line.tag) && line.text, `line with unknown tag "${line.tag}"`);
+    assert.ok(run.lines.some((line) => line.tag === 'review'), 'one call goes to a person');
+    assert.ok(run.lines.some((line) => line.tag === 'answered'), 'and the answer is kept');
+    assert.equal(run.lines.at(-1).tag, 'done', 'the run ends with the delivery');
+  });
+
   it('names every founder in the FAQ answer about the studio', () => {
     const about = yaml('_data/agentic.yml').faq.filter((item) => /\bfounded\b/i.test(item.answer));
     assert.ok(about.length > 0, 'the FAQ should say who founded the studio');

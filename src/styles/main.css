@@ -904,6 +904,211 @@
     }
   }
 
+  /* Example agent run: its own panel under the band, so the steps keep their scroll timing.
+     The console has no blur of its own; only the panel is glass. */
+  .run-panel {
+    display: grid;
+    gap: clamp(1.5rem, 3vw, 2.5rem);
+    align-items: center;
+    margin-top: clamp(1rem, 2vw, 1.5rem);
+    padding: clamp(1.5rem, 4vw, 3rem);
+  }
+
+  .run-panel__title {
+    margin: 0.9rem 0 0.9rem;
+    font-size: clamp(1.4rem, 2.6vw, 2rem);
+    line-height: 1.15;
+  }
+
+  .run-panel__body {
+    @apply text-muted;
+    max-width: 34rem;
+    line-height: 1.65;
+  }
+
+  @media (min-width: 1100px) {
+    .run-panel {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    }
+  }
+
+  .run {
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 1rem;
+    background-color: rgba(4, 6, 10, 0.6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .run__head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .run__dots {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .run__dots span {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.18);
+  }
+
+  .run__name {
+    @apply font-mono text-muted;
+    font-size: 0.8rem;
+  }
+
+  .run__label,
+  .run__tag,
+  .run__again {
+    @apply font-mono;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .run__label {
+    margin-left: auto;
+    padding: 0.15rem 0.55rem;
+    border-color: rgba(142, 200, 255, 0.4);
+    border-radius: 999px;
+    color: theme('colors.accent');
+  }
+
+  .run__log {
+    display: grid;
+    gap: 0.6rem;
+    padding: 1rem;
+  }
+
+  .run__line {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: baseline;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  .run__tag {
+    justify-self: start;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.35rem;
+    color: #a8b0bf;
+  }
+
+  .run__line--review .run__tag {
+    border-color: rgba(255, 197, 107, 0.5);
+    background-color: rgba(255, 197, 107, 0.08);
+    color: #ffc56b;
+  }
+
+  .run__line--answered .run__tag {
+    border-color: rgba(142, 200, 255, 0.5);
+    background-color: rgba(142, 200, 255, 0.08);
+    color: theme('colors.accent');
+  }
+
+  .run__line--done .run__tag {
+    border-color: rgba(143, 227, 176, 0.45);
+    color: #8fe3b0;
+  }
+
+  .run__text {
+    color: rgba(238, 241, 246, 0.88);
+  }
+
+  .run__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.9rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.85rem;
+  }
+
+  .run__bar {
+    flex: 0 0 4.5rem;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 3px;
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .run__bar span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, theme('colors.accent'), #fff);
+    transform-origin: left center;
+  }
+
+  .run__status {
+    @apply text-muted;
+  }
+
+  .run__again {
+    margin-left: auto;
+    padding: 0.3rem 0.75rem;
+    border-color: rgba(142, 200, 255, 0.4);
+    border-radius: 999px;
+    background: none;
+    color: theme('colors.accent');
+    cursor: pointer;
+  }
+
+  .run__again:hover,
+  .run__again:focus-visible {
+    background-color: rgba(142, 200, 255, 0.1);
+  }
+
+  @media (max-width: 520px) {
+    .run__line {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.3rem;
+    }
+  }
+
+  /* The run plays once the script arms it; without the script, every line shows. Lines
+     appear one after another, the review tag pulses twice, and the bar fills, all by
+     opacity and transform. */
+  .run[data-run-ready] .run__line,
+  .run[data-run-ready] .run__status {
+    opacity: 0;
+  }
+
+  .run[data-run-ready] .run__bar span {
+    transform: scaleX(0);
+  }
+
+  .run.is-running .run__line {
+    animation: run-line 0.5s var(--ease-out) both;
+    animation-delay: calc(var(--i) * 0.55s + 0.2s);
+  }
+
+  .run.is-running .run__line--review .run__tag {
+    animation: run-flag 0.7s ease-in-out 2 both;
+    animation-delay: calc(var(--i) * 0.55s + 0.7s);
+  }
+
+  .run.is-running .run__bar span {
+    animation: steps-rail calc(var(--lines) * 0.55s + 0.2s) linear both;
+  }
+
+  .run.is-running .run__status {
+    animation: run-line 0.5s var(--ease-out) both;
+    animation-delay: calc(var(--lines) * 0.55s + 0.3s);
+  }
+
   /* Where scroll-driven animations work, the rail fills with the band's own scroll on the
      compositor, over the same range as scrollProgress() in steps.js, instead of from the
      script. Stacked steps on narrow screens keep the script's step-by-step fill. */
@@ -1760,6 +1965,29 @@
   }
 }
 
+@keyframes run-line {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes run-flag {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -1807,6 +2035,15 @@
   .sheen::after,
   .glass.sheen::before {
     display: none;
+  }
+
+  .run[data-run-ready] .run__line,
+  .run[data-run-ready] .run__status,
+  .run[data-run-ready] .run__bar span,
+  .run.is-running .run__line--review .run__tag {
+    opacity: 1;
+    transform: none;
+    animation: none;
   }
 
   .launch-badge__dot::after {

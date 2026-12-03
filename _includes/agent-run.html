@@ -1,0 +1,28 @@
+{%- assign run = site.data.agentic.run -%}
+<div class="run-panel glass sheen" data-reveal>
+  <div class="run-panel__intro">
+    <p class="eyebrow">{{ run.eyebrow }}</p>
+    <h3 class="run-panel__title">{{ run.heading }}</h3>
+    <p class="run-panel__body">{{ run.body }}</p>
+  </div>
+  <figure class="run" data-run style="--lines: {{ run.lines | size }}">
+    <figcaption class="run__head">
+      <span class="run__dots" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="run__name">{{ run.console }}</span>
+      <span class="run__label">{{ run.label }}</span>
+    </figcaption>
+    <ol class="run__log">
+      {%- for line in run.lines %}
+      <li class="run__line run__line--{{ line.tag }}" style="--i: {{ forloop.index0 }}">
+        <span class="run__tag">{{ run.tags[line.tag] }}</span>
+        <span class="run__text">{{ line.text }}</span>
+      </li>
+      {%- endfor %}
+    </ol>
+    <div class="run__foot">
+      <span class="run__bar" aria-hidden="true"><span></span></span>
+      <span class="run__status">{{ run.summary }}</span>
+      <button class="run__again" type="button" data-run-again hidden>{{ run.again }}</button>
+    </div>
+  </figure>
+</div>

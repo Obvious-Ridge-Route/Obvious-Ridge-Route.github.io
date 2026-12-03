@@ -25,6 +25,38 @@ steps:
   - title: Check and hand it off
     body: Cross-checked against the source, then delivered as Word, Excel, PDF, or into your tools.
 
+# The example run under the band on the homepage and /agentic-ai. It is an
+# illustration, labeled as one, so keep it general: no client, industry, or
+# claim about a real deliverable. Tags: auto, review, answered, done.
+run:
+  eyebrow: Example run
+  heading: Watch an agent work through a proposal
+  body: It reads the source, extracts the work, drafts and checks the deliverable, and logs every decision. The one call it cannot settle goes to a person, and the answer is saved for the next run.
+  console: Proposal agent
+  label: Example
+  summary: Run complete. One answer saved for the next run.
+  again: Run again
+  tags:
+    auto: Automatic
+    review: Needs review
+    answered: Answered
+    done: Delivered
+  lines:
+    - tag: auto
+      text: Read 3 source files, a 212-page contract, a pricing workbook, and 14 emails
+    - tag: auto
+      text: Matched each file to a known format in the ontology
+    - tag: auto
+      text: Extracted 186 requirements and 9 deadlines
+    - tag: auto
+      text: Drafted the proposal in 12 sections from past proposals
+    - tag: review
+      text: The contract and the workbook disagree on one unit price, so it went to a person
+    - tag: answered
+      text: A person approved the contract price, and the answer went into the decision log
+    - tag: done
+      text: Checked every line against its source and delivered proposal.docx and pricing.xlsx
+
 proof: SiteSpecs AI does this for construction, from bid scopes and RFP responses to safety audits.
 proof_link: /sitespecs-ai
 proof_label: Read the SiteSpecs AI case study

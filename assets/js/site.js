@@ -136,6 +136,37 @@ function initSteps() {
   });
 }
 
+// The example agent run plays once, when half of it is in view, and again on request
+// (main.css). Without the script, or with reduced motion, every line simply shows.
+function initRuns() {
+  const runs = document.querySelectorAll('[data-run]');
+  if (!runs.length || reduceMotion.matches || !('IntersectionObserver' in window)) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('is-running');
+        observer.unobserve(entry.target);
+      }
+    },
+    { threshold: 0.5 },
+  );
+  for (const run of runs) {
+    run.setAttribute('data-run-ready', '');
+    observer.observe(run);
+    const again = run.querySelector('[data-run-again]');
+    if (!again || !run.getAnimations) continue;
+    again.hidden = false;
+    again.addEventListener('click', () => {
+      run.classList.add('is-running');
+      for (const animation of run.getAnimations({ subtree: true })) {
+        animation.cancel();
+        animation.play();
+      }
+    });
+  }
+}
+
 function initParallax() {
   const layer = document.querySelector('[data-parallax]');
   if (!layer || reduceMotion.matches) return;
@@ -172,6 +203,7 @@ function init() {
   initSheenOnce();
   initGlassGlow({ onScrollFrame, requestFrame });
   initSteps();
+  initRuns();
   initParallax();
   initContactForm();
   initSky();

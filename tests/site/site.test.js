@@ -242,6 +242,22 @@ describe('Agentic AI page', () => {
   });
 });
 
+describe('example agent run', () => {
+  for (const page of ['_site/index.html', '_site/agentic-ai.html']) {
+    it(`${page.replace('_site/', '')} shows the labeled run right after the Agentic AI band`, () => {
+      const { document } = loadPage(page);
+      const { run } = yaml('_data/agentic.yml');
+      const panel = document.querySelector('.agentic + .run-panel');
+      assert.ok(panel, 'the run sits after the band, not inside it, so the steps keep their scroll timing');
+      assert.equal(panel.querySelector('.run__label')?.textContent.trim(), run.label);
+      const lines = [...panel.querySelectorAll('.run__line')];
+      assert.deepEqual(lines.map((line) => line.querySelector('.run__text').textContent.trim()), run.lines.map((line) => line.text));
+      assert.deepEqual(lines.map((line) => line.querySelector('.run__tag').textContent.trim()), run.lines.map((line) => run.tags[line.tag]));
+      assert.ok(panel.querySelector('[data-run-again]')?.hasAttribute('hidden'), '"Run again" shows only once the script can replay the run');
+    });
+  }
+});
+
 describe('case study galleries', () => {
   for (const project of projects().filter((p) => p.gallery?.length)) {
     it(`${project.id} fills every gallery row`, () => {

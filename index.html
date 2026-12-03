@@ -2,7 +2,7 @@
 layout: default
 seo_title: Agentic AI and Software Development
 description: Chicago software studio founded in 2013. We build secure agentic AI systems that turn documents and data into finished work, plus web and mobile products.
-last_modified_at: 2026-12-02
+last_modified_at: 2026-12-03
 ---
 {%- assign agentic = site.data.agentic -%}
 {%- assign featured = site.data.projects | where: "featured", true -%}
@@ -43,6 +43,7 @@ last_modified_at: 2026-12-02
         <a class="link-arrow" href="{{ agentic.page_link | relative_url }}">{{ agentic.page_label }}</a>
       </p>
     </div>
+    {% include agent-run.html %}
   </div>
 </section>
 

@@ -61,6 +61,16 @@ describe('compiled stylesheet', () => {
     assert.doesNotMatch(css.match(/@keyframes pulse\{[^@]*/)?.[0] ?? '', /box-shadow/, 'the launch badge pulse animates transform and opacity only');
   });
 
+  it('plays the example agent run with opacity and transform only, and shows it whole without the script', () => {
+    const css = read('assets/css/site.css');
+    for (const name of ['run-line', 'run-flag', 'steps-rail']) {
+      const frames = css.match(new RegExp(`@keyframes ${name}\\{(.*?\\})\\}`))?.[1];
+      assert.ok(frames, `missing @keyframes ${name}`);
+      for (const property of frames.match(/[a-z-]+(?=:)/g)) assert.ok(['opacity', 'transform'].includes(property), `${name} animates ${property}`);
+    }
+    assert.match(css, /\.run\[data-run-ready\] \.run__line,\.run\[data-run-ready\] \.run__status\{opacity:0\}/, 'lines hide only once the script arms the run');
+  });
+
   it('lets moonlight follow the pointer on glass by transform alone, for fine pointers only', () => {
     const css = read('assets/css/site.css');
     const block = css.match(/@media \(hover:hover\) and \(pointer:fine\)\{\.glass\.sheen:before\{([^}]*)\}/);

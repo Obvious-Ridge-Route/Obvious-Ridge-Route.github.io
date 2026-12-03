@@ -1,5 +1,9 @@
 # Agentic AI: the band under the homepage hero, and the /agentic-ai page.
-# Keep every claim grounded in work we have shipped (SiteSpecs AI).
+# Keep every claim grounded in work we have built. The homepage band's proof
+# line points to SiteSpecs AI, and the /agentic-ai page links to its case study
+# once. The page itself describes our general method and names no client: some
+# client agreements forbid naming the client or describing its workflows or
+# results, so add a client here only after the owner confirms it has agreed.
 #
 # Security claims are limited to what the owner has confirmed: the agent
 # harnesses are secure, the AI models used protect a company's proprietary
@@ -13,11 +17,11 @@ body: They read a company’s documents and data, run a pipeline, and hand back 
 
 steps:
   - title: Read the source
-    body: Specs, drawings, contracts, email, and the systems your team already keeps.
+    body: Documents, spreadsheets, contracts, email, and the systems your team already keeps.
   - title: Extract the work
     body: Every requirement, line item, and deadline, pulled out and organized.
   - title: Draft the deliverable
-    body: A bid scope, proposal, schedule, or report, written from your own past work.
+    body: A proposal, schedule, report, or workbook, written from your own past work.
   - title: Check and hand it off
     body: Cross-checked against the source, then delivered as Word, Excel, PDF, or into your tools.
 
@@ -31,39 +35,25 @@ page_label: How we build agents
 
 page:
   seo_title: Agentic AI Development Services
-  description: Obvious Ridge Route builds secure AI agents and pipelines that read your documents and data and deliver finished work, with proprietary data protected.
+  description: Obvious Ridge Route builds secure AI agents for your business processes, from discovery and process mapping to an ontology, decision logs, and human review.
   heading: Agentic AI development
-  lead: We design and build AI agents that carry real work from source documents to a finished deliverable, then hand it to your team to review and send.
+  lead: We design and build AI agents that run your business processes. They work from a model of your organization, record every decision, and bring in your team whenever a call needs a person.
 
-use_cases_title: Work that agents take on
-use_cases_intro: These are pipelines we built and run in production for construction companies. The same approach fits any operation that runs on documents.
-use_cases:
-  - title: Bid scopes
-    body: A division-by-division scope of work built from the specs, drawings, and addenda.
-  - title: RFP responses
-    body: Every requirement extracted, and a response drafted section by section from past proposals.
-  - title: Submittal reviews
-    body: A submittal checked for compliance against the controlling spec section.
-  - title: Schedules of values
-    body: An AIA G703-compatible schedule of values with a cash flow projection.
-  - title: CPM schedules
-    body: A critical path schedule exported for Primavera P6 and Microsoft Project.
-  - title: Safety audits
-    body: An OSHA-cited site audit scored from jobsite photos, with corrective actions assigned.
-
-connects_title: Connected to the tools you use
-connects:
-  - The Site Specs construction platform
-  - Microsoft SharePoint document libraries
-  - Microsoft Outlook email
-  - Sourced research on the live web
-outputs_title: Delivered as standard files
-outputs:
-  - Word
-  - Excel
-  - PDF
-  - Primavera P6 (.xer)
-  - Microsoft Project
+method_title: How we build agentic AI for your organization
+method_intro: Every engagement follows the same path, from learning how your business runs to agents that improve with each answer your team gives.
+method:
+  - title: Discovery
+    body: We research how your business runs and meet the people who run it, through working sessions with key stakeholders, time alongside the day-to-day work, and a review of the documents and data behind it.
+  - title: Process mapping
+    body: We map each business process as it runs today, step by step, with the documents, systems, people, and decisions involved.
+  - title: Opportunities
+    body: Together we choose where agentic AI will help most, starting with one to three high-impact processes, and confirm the data is ready for them.
+  - title: Ontology
+    body: We model your organization in an ontology, covering its entities, documents, data formats, and rules. The agents work from it, so they automate each process the way your team runs it.
+  - title: Automation with review
+    body: Agents run the work and record every decision in a decision log, marked as automatic or needing review. Anything they cannot settle goes to a person to review or approve.
+  - title: Improvement over time
+    body: Each answer from your team is recorded in your organization’s own decision log and ontology, then applied the next time the work runs. Over time, the agents handle more of the work on their own.
 
 security_title: Built to protect proprietary data
 security_intro: Agents work with a company’s most sensitive documents, so we build for enterprise security from the start.
@@ -80,18 +70,24 @@ faq:
   - question: What is agentic AI development?
     answer: It is the work of building AI agents that carry out multi-step tasks on their own. An agent reads source material, decides the next step, uses the tools and systems it is connected to, and returns a finished result for a person to review.
   - question: How is an AI agent different from a chatbot?
-    answer: A chatbot answers questions in a conversation. An agent runs a job. It reads a spec book or a mailbox, extracts what matters, drafts a deliverable such as a bid scope or a report, checks it against the source, and saves the file where your team works.
+    answer: A chatbot answers questions in a conversation. An agent runs a job. It reads a set of documents or a mailbox, extracts what matters, drafts a deliverable such as a proposal or a report, checks it against the source, and saves the file where your team works.
   - question: What kind of work suits an agent?
-    answer: Repetitive, document-heavy work with a clear finished product, such as bid scopes, RFP responses, submittal reviews, schedules, safety audits, and reports. If a task has several steps and an expert can describe what done looks like, it is a good candidate for a pipeline.
+    answer: Repetitive, document-heavy work with a clear finished product, such as proposals, compliance reviews, schedules, audits, and reports. If a process has several steps and an expert can describe what done looks like, it is a good candidate. Discovery and process mapping show where agents will help most.
+  - question: How does a project start?
+    answer: With discovery. We research how your business runs, meet your key stakeholders, and map the processes behind the work. Together we choose the best opportunities for agents, then build the ontology they work from and launch them in short steps your team can review.
+  - question: What is an ontology?
+    answer: An ontology is a structured model of your organization, covering its entities, documents, data formats, and rules. Agents work from it so they read your data the way your team does, and it grows as your team answers the questions agents raise.
+  - question: When does a person review the agent’s work?
+    answer: Whenever an agent reaches something it cannot settle on its own. Every decision goes into a decision log, marked as automatic or needing review, and the open items go to a person to review or approve.
+  - question: Do the agents improve over time?
+    answer: Yes, from your team’s answers. Each answer is recorded in the decision log and the ontology, and later runs apply it, so the agents handle more of the work on their own.
   - question: What systems can the agents connect to?
-    answer: The agents we built for SiteSpecs AI work inside the Site Specs platform, Microsoft SharePoint, and Outlook, and run sourced research on the live web. On a new project we connect them to the systems your team already uses.
+    answer: The systems your team already works in, such as document libraries, email, spreadsheets, and business applications, and they can run sourced research on the live web. Discovery decides which ones each agent needs.
   - question: How do you protect our proprietary data?
     answer: Every agent runs inside a secure harness we build, on AI models that protect a company’s proprietary data. Each company’s knowledge base, including what its agents learn, is siloed to that company and its users.
   - question: What is an agent harness?
     answer: A harness is the software around an AI model that turns it into an agent. It gives the agent its documents and tools, runs each step of the pipeline, checks the result against the source, and hands it off. We build ours for enterprise security.
   - question: What do the agents produce?
-    answer: Standard files your team can open anywhere, including Word documents, Excel workbooks, PDFs, Primavera P6 schedules, and Microsoft Project files.
-  - question: How does a project start?
-    answer: With a conversation about the work and the documents behind it. We then design and build the agents with your team in short steps you can review, launch them, and stay available to extend them.
+    answer: Standard files your team can open anywhere, such as Word documents, Excel workbooks, and PDFs, or updates made directly in the tools your team uses.
   - question: Who is Obvious Ridge Route?
     answer: Obvious Ridge Route is a software studio in Chicago, Illinois, founded in 2013 by Mike Reilly and Roane Draths. It designs and builds secure agentic AI systems and production software, and works with teams remotely.

@@ -20,32 +20,18 @@ URL: {{ agentic.page_link | absolute_url }}
 {{ forloop.index }}. {{ step.title }}: {{ step.body }}
 {%- endfor %}
 
-### {{ agentic.use_cases_title }}
+### {{ agentic.method_title }}
 
-{{ agentic.use_cases_intro }}
-{% for item in agentic.use_cases %}
-- {{ item.title }}: {{ item.body }}
+{{ agentic.method_intro }}
+{% for item in agentic.method %}
+{{ forloop.index }}. {{ item.title }}: {{ item.body }}
 {%- endfor %}
-
-### {{ agentic.connects_title }}
-{% for item in agentic.connects %}
-- {{ item }}
-{%- endfor %}
-
-### {{ agentic.outputs_title }}
-
-{{ agentic.outputs | join: ', ' }}.
 
 ### {{ agentic.security_title }}
 
 {{ agentic.security_intro }}
 {% for item in agentic.security %}
 - {{ item.title }}: {{ item.body }}
-{%- endfor %}
-
-### How an engagement runs
-{% for item in site.data.process %}
-{{ forloop.index }}. {{ item.title }}: {{ item.body }}
 {%- endfor %}
 
 ### {{ agentic.faq_title }}
@@ -56,6 +42,11 @@ URL: {{ agentic.page_link | absolute_url }}
 ## Capabilities
 {% for cap in site.data.capabilities %}
 - {{ cap.title }}: {{ cap.summary }}{% if cap.points %} {{ cap.points | join: '. ' }}.{% endif %}
+{%- endfor %}
+
+## How we work
+{% for item in site.data.process %}
+{{ forloop.index }}. {{ item.title }}: {{ item.body }}
 {%- endfor %}
 
 ## Case studies

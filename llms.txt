@@ -9,6 +9,7 @@ sitemap: false
 > {{ site.title }} ({{ site.short_name }}) is a {{ site.location | split: ',' | first }} software studio founded in {{ site.founding_year }} by {{ site.founders | array_to_sentence_string }}. It designs and builds secure agentic AI systems, meaning AI agents and multi-step pipelines that read a company's documents and data and return finished work, along with web and mobile products optimized for search engines and AI assistants, and the interfaces around them.
 
 - Lead capability: agentic AI development. Agents read source documents, extract the work, draft the deliverable, and check it against the source before handing it off.
+- How we build agents: {{ site.data.agentic.method | map: 'title' | array_to_sentence_string | downcase }}. {{ site.data.agentic.method_intro }}
 - Security: {{ site.data.agentic.security | map: 'body' | join: ' ' }}
 - In production: SiteSpecs AI, agentic AI for construction with twelve pipelines, including bid scopes, RFP responses, submittal reviews, CPM schedules, and safety audits.
 - Location: {{ site.location }}. Works with teams remotely.

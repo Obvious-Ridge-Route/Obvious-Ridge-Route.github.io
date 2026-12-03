@@ -25,9 +25,12 @@ import {
 } from './sky-math.js';
 
 const root = document.documentElement;
-const MOON_SCALE = 3; // drawn three times life size so it reads on screen; its position is exact
+const MOON_SCALE = 4; // drawn four times life size so it reads on screen; its position is exact
 const MOON_RADIUS = 0.2725 * DEG; // mean angular radius, radians
+const MOON_HALO = 21 * MOON_RADIUS; // the moonlit air around the Moon, sized apart from the disc
+const MOON_SET = -(MOON_RADIUS * MOON_SCALE) / DEG - 0.2; // degrees: below this the whole drawn disc is under the horizon
 const SUN_RADIUS = 0.2666 * DEG;
+const SUN_SCALE = 3; // the Sun's bright core as it rises
 const PLANET_COLORS = {
   mercury: [0.95, 0.9, 0.84],
   venus: [1.0, 0.98, 0.92],
@@ -667,7 +670,7 @@ async function run(stage, canvas, gl, fail) {
     const moonSky = phase.fraction * smoothstep(0, 25, moonSeen.alt);
     const twilight = smoothstep(-18, -3, sunSeen.alt);
     const limit = (7.5 - 1.6 * moonSky) * (1 - twilight) - 0.6 * twilight;
-    const moonShown = moonMap !== null && moonSeen.alt > -1 && phase.fraction > 0.01;
+    const moonShown = moonMap !== null && moonSeen.alt > MOON_SET && phase.fraction > 0.01;
     const moonCenter = moonShown ? project(moonSeen.camera, tangents) : null;
     const moonRadius = Math.tan(MOON_RADIUS * MOON_SCALE) / Math.max(moonSeen.camera[2], 0.2);
     // The Moon's disc on the camera plane, for the sky, star, and Moon shaders alike: center,
@@ -768,11 +771,11 @@ async function run(stage, canvas, gl, fail) {
 
     // The Sun's own glow, once it is near the horizon at dawn.
     if (sunSeen.alt > -3) drawDisk(sunSeen.camera, SUN_RADIUS * 26, { glow: smoothstep(-3, 1, sunSeen.alt) * 0.9, color: [1.0, 0.82, 0.6] });
-    if (sunSeen.alt > -1) drawDisk(sunSeen.camera, SUN_RADIUS * MOON_SCALE, { glow: 1, color: [1.0, 0.96, 0.86] });
+    if (sunSeen.alt > -1) drawDisk(sunSeen.camera, SUN_RADIUS * SUN_SCALE, { glow: 1, color: [1.0, 0.96, 0.86] });
 
     if (moonShown) {
       const moonBrightness = (0.35 + 0.65 * phase.fraction) * (1 - 0.5 * twilight) * smoothstep(-1, 6, moonSeen.alt) + 0.25;
-      drawDisk(moonSeen.camera, MOON_RADIUS * MOON_SCALE * 7, { glow: 0.18 * phase.fraction * moonUp, color: [0.62, 0.7, 0.86] });
+      drawDisk(moonSeen.camera, MOON_HALO, { glow: 0.18 * phase.fraction * moonUp, color: [0.62, 0.7, 0.86] });
       const pole = apply(m.dateToCamera, [0, 0, 1]);
       const north = screenDirection(moonSeen.camera, pole, tangents);
       gl.uniform3fv(disk.uniforms.uLight, moonLight);

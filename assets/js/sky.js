@@ -1,11 +1,13 @@
-// The live night sky behind the ridge: real stars, the Milky Way, planets, the Moon, and the
-// Sun for the visitor's time zone, from full darkness at the top of the page to sunrise at the
-// bottom, with the mountain and its glow drawn in the same canvas. Drawn with WebGL only when
-// the page scrolls or resizes, and it never writes page styles while scrolling. README
-// "Night sky" explains the data; any failure puts the photo back.
+// The live night sky behind the ridge: real stars, the Milky Way, planets, the Moon, meteors,
+// and the Sun for the visitor's time zone, from full darkness at the top of the page to sunrise
+// at the bottom, with the mountain and its glow drawn in the same canvas. Drawn with WebGL only
+// when the page scrolls or resizes, and for the second a meteor takes to cross; it never writes
+// page styles while scrolling. README "Night sky" explains the data; any failure puts the
+// photo back.
 
 import { onScrollFrame, requestFrame } from './frame.js';
 import { DEG, horizontal, julianDate, localSiderealTime, moonIllumination, nightWindow, refraction, sunPosition } from './astro.js';
+import { SHOWERS, alongPath, crossedMeteors, meteorPath, meteorSchedule, radiant, seedFor, solarLongitude } from './meteors.js';
 import {
   apply,
   createEphemeris,
@@ -31,6 +33,8 @@ const MOON_HALO = 21 * MOON_RADIUS; // the moonlit air around the Moon, sized ap
 const MOON_SET = -(MOON_RADIUS * MOON_SCALE) / DEG - 0.2; // degrees: below this the whole drawn disc is under the horizon
 const SUN_RADIUS = 0.2666 * DEG;
 const SUN_SCALE = 3; // the Sun's bright core as it rises
+const METEOR_COLOR = [1.0, 0.97, 0.9];
+const FIREBALL_COLOR = [0.9, 1.0, 0.92]; // the brightest burn a little green
 const PLANET_COLORS = {
   mercury: [0.95, 0.9, 0.84],
   venus: [1.0, 0.98, 0.92],
@@ -326,6 +330,35 @@ void main() {
   gl_FragColor = vec4(color * mask, mask);
 }`;
 
+// A meteor: a thin quad from the tail of its streak to its head, in clip space, widest and
+// brightest at the head and fading to nothing along the tail. Widths are in device pixels.
+const METEOR_VERTEX = `
+attribute vec2 aCorner;
+uniform vec2 uTail;
+uniform vec2 uHead;
+uniform vec2 uHalfViewport;
+uniform float uWidth;
+varying vec2 vCorner;
+void main() {
+  vec2 tail = uTail * uHalfViewport;
+  vec2 head = uHead * uHalfViewport;
+  vec2 along = head - tail;
+  vec2 across = vec2(-along.y, along.x) / max(length(along), 0.001);
+  vec2 p = mix(tail, head, aCorner.x) + across * aCorner.y * uWidth * (0.35 + 0.65 * aCorner.x);
+  vCorner = aCorner;
+  gl_Position = vec4(p / uHalfViewport, 0.0, 1.0);
+}`;
+
+const METEOR_FRAGMENT = `
+precision mediump float;
+varying vec2 vCorner;
+uniform vec3 uColor;
+uniform float uAlpha;
+void main() {
+  float a = uAlpha * vCorner.x * vCorner.x * exp(-vCorner.y * vCorner.y * 3.0);
+  gl_FragColor = vec4(uColor * a, a);
+}`;
+
 // Starts every program compiling at once and checks none of them until all are done, so with
 // KHR_parallel_shader_compile the GPU builds them in the background instead of freezing the
 // page. ready() resolves with the linked programs.
@@ -501,6 +534,7 @@ async function run(stage, canvas, gl, fail) {
     points: [STAR_VERTEX, STAR_FRAGMENT],
     disk: [DISK_VERTEX, DISK_FRAGMENT],
     layer: [LAYER_VERTEX, LAYER_FRAGMENT],
+    meteor: [METEOR_VERTEX, METEOR_FRAGMENT],
   });
   const [zones, starData] = await Promise.all([
     fetch(stage.dataset.skyZones).then((response) => (response.ok ? response.json() : null)).catch(() => null),
@@ -509,7 +543,7 @@ async function run(stage, canvas, gl, fail) {
       return response.arrayBuffer();
     }),
   ]);
-  const { sky, upsample, points, disk, layer } = await compiling.ready();
+  const { sky, upsample, points, disk, layer, meteor } = await compiling.ready();
   const place = resolvePlace(zone, zones);
   const fixedNight = parseNight(params, place.lon);
   const sunAzimuth = (ms) => {
@@ -528,6 +562,7 @@ async function run(stage, canvas, gl, fail) {
   const triangle = buffer(gl, new Float32Array([-1, -1, 3, -1, -1, 3]));
   const quad = buffer(gl, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
   const corners = buffer(gl, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]));
+  const streak = buffer(gl, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]));
   const starBuffers = { dir: buffer(gl, stars.directions), mag: buffer(gl, stars.magnitudes), color: buffer(gl, stars.colors) };
   const planetBuffers = {
     dir: buffer(gl, new Float32Array(15), gl.DYNAMIC_DRAW),
@@ -563,6 +598,11 @@ async function run(stage, canvas, gl, fail) {
   let background = null;
   let halfBackground = false;
   let dirty = true;
+  // Tonight's meteors (scheduled once the sky shows), the ones burning now, and the sky time
+  // last drawn, which tells which meteors' moments the scroll has just passed.
+  let meteors = [];
+  let burning = [];
+  let lastSkyMs = null;
   // The page shows the mountain and glow as images until the canvas has faded in and their
   // textures are ready; from then on the canvas draws them and the images are hidden.
   let layers = null;
@@ -788,6 +828,43 @@ async function run(stage, canvas, gl, fail) {
       drawDisk(moonSeen.camera, MOON_RADIUS * MOON_SCALE, { edge: moonEdge });
     }
 
+    // Meteors burn in the air, in front of the Moon and behind the ridge. Scrolling past a
+    // meteor's moment starts it, at most two a frame and three at once. Each then plays on its
+    // own clock for under a second, the only time the sky draws without a scroll.
+    const now = view.time ?? performance.now();
+    if (lastSkyMs !== null && ms !== lastSkyMs && level < 2) {
+      const aloft = (dir) => dir[0] * m.zenith[0] + dir[1] * m.zenith[1] + dir[2] * m.zenith[2] > 0.035;
+      for (const event of crossedMeteors(meteors, lastSkyMs, ms, 2)) {
+        if (burning.length >= 3) break;
+        const shower = SHOWERS[event.shower];
+        const path = meteorPath(event, tangents, shower ? seen(radiant(shower, solarLongitude(m.jd)), 0).camera : null);
+        if (path && aloft(path.start) && aloft(path.end)) burning.push({ event, path, start: now });
+      }
+    }
+    lastSkyMs = ms;
+    burning = burning.filter((each) => now - each.start < each.event.duration * 1000);
+    if (burning.length) {
+      gl.useProgram(meteor.program);
+      bindAttribute(gl, meteor.attribute('aCorner'), streak, 2);
+      gl.uniform2f(meteor.uniforms.uHalfViewport, canvas.width / 2, canvas.height / 2);
+      for (const { event, path, start } of burning) {
+        const age = (now - start) / (event.duration * 1000);
+        const reach = 1 - (1 - age) ** 1.6;
+        const head = project(alongPath(path, reach), tangents);
+        const tail = project(alongPath(path, Math.max(0, reach - 0.45)), tangents);
+        if (!head || !tail) continue;
+        const brightness = Math.max(0.35, Math.min(1, 0.95 * 10 ** (-0.25 * (event.magnitude - 0.5))));
+        gl.uniform2f(meteor.uniforms.uHead, head.x, head.y);
+        gl.uniform2f(meteor.uniforms.uTail, tail.x, tail.y);
+        gl.uniform1f(meteor.uniforms.uWidth, (0.8 + Math.max(0, 2.5 - event.magnitude) / 5.5) * pixelRatio);
+        gl.uniform3fv(meteor.uniforms.uColor, event.magnitude < 0.5 ? FIREBALL_COLOR : METEOR_COLOR);
+        gl.uniform1f(meteor.uniforms.uAlpha, brightness * smoothstep(0, 0.1, age) * (1 - smoothstep(0.6, 1, age)) * (1 - twilight));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      dirty = true;
+      requestFrame();
+    }
+
     // The mountain is lit by the Moon, darkens under starlight, and catches alpenglow as the
     // Sun rises. It dims to under a third behind the page's text, which keeps muted text at
     // 4.5:1 over the brightest moonlit snow. Only the homepage hero leaves it clear of text.
@@ -839,6 +916,11 @@ async function run(stage, canvas, gl, fail) {
   root.dataset.skyPlace = place.zone;
   root.dataset.skyQuality = '0';
   showCaption(place, night);
+  const scheduleMeteors = () => {
+    meteors = reduceMotion ? [] : meteorSchedule(night, place, seedFor(`${night.start}|${place.zone}`));
+    lastSkyMs = null;
+  };
+  setTimeout(scheduleMeteors, 0);
 
   // Draw when the page scrolls or something changed. While scrolling, and for a moment after,
   // every frame is timed so the quality governor can tell a device that can't keep up.
@@ -886,6 +968,7 @@ async function run(stage, canvas, gl, fail) {
     sunrise = sunAzimuth(night.end);
     aim();
     showCaption(place, night);
+    scheduleMeteors();
     redraw();
   });
 

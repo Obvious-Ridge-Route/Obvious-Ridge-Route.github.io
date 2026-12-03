@@ -266,6 +266,14 @@ Sun, Moon, and planet positions (computed in assets/js/astro.js)
   Planets: E. M. Standish, Keplerian Elements for Approximate Positions of the Major
   Planets, JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/planets/approx_pos.html.
   Sun and Moon: Jean Meeus, Astronomical Algorithms, second edition (1998).
+
+Meteor showers (computed in assets/js/meteors.js)
+  Activity periods, peaks, radiants, speeds, population indices, and rates of the major
+  showers from the International Meteor Organization's Meteor Shower Calendar and working
+  list of visual meteor showers, https://www.imo.net/resources/calendar/. Activity around
+  each peak follows the exponential profile of P. Jenniskens, Meteor stream activity I.
+  The annual streams, Astronomy and Astrophysics 287 (1994). Rates are scaled down for
+  display.
 """
     with open(os.path.join(OUT, "CREDITS.txt"), "w", encoding="utf-8") as out:
         out.write(text)

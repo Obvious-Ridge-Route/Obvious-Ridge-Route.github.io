@@ -2,6 +2,7 @@ import { initContactForm } from './contact.js';
 import { onScrollFrame, requestFrame } from './frame.js';
 import { initGlassGlow } from './glow.js';
 import { activeStepCount, isStacked, scrollProgress, stackedActiveCount } from './steps.js';
+import { initPageTransitions } from './transitions.js';
 
 const root = document.documentElement;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -208,6 +209,7 @@ function initSky() {
 }
 
 function init() {
+  initPageTransitions();
   initHeader();
   initMenu();
   initReveal();

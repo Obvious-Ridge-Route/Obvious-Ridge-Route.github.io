@@ -191,4 +191,16 @@ describe('homepage data', () => {
       }
     }
   });
+
+  it('orders the navigation the way its sections appear on the homepage', () => {
+    const homepage = read('index.html');
+    // A page link sits where its homepage band does: /agentic-ai is the #agentic-ai band.
+    const positions = yaml('_data/navigation.yml').map((item) => {
+      const id = item.href.replace(/^\/#?/, '');
+      const at = homepage.indexOf(`id="${id}"`);
+      assert.ok(at >= 0, `${item.label} has no section on the homepage to follow`);
+      return at;
+    });
+    assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'list the links in page order');
+  });
 });

@@ -161,8 +161,12 @@ describe('files for crawlers and AI assistants', () => {
 
   it('serves the IndexNow key file and the app icons', () => {
     assert.equal(built(`${site.indexnow_key}.txt`).trim(), site.indexnow_key);
-    for (const path of ['assets/apple-touch-icon.png', 'assets/images/icon-512.png', 'assets/fonts/poppins-400-latin.woff2']) {
+    for (const path of ['favicon.ico', 'assets/favicon.svg', 'assets/apple-touch-icon.png', 'assets/images/icon-512.png', 'assets/fonts/poppins-400-latin.woff2']) {
       assert.ok(existsSync(join(SITE, path)), `missing _site/${path}`);
     }
+    const { document } = loadPage('_site/index.html');
+    assert.ok(document.querySelector('link[rel="icon"][href="/favicon.ico"][sizes="32x32"]'), 'link the ICO for browsers without SVG icons');
+    assert.ok(document.querySelector('link[rel="icon"][href="/assets/favicon.svg"][type="image/svg+xml"]'), 'link the SVG icon');
+    assert.ok(document.querySelector('link[rel="apple-touch-icon"][href="/assets/apple-touch-icon.png"]'));
   });
 });

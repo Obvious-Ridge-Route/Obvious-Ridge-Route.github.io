@@ -1,0 +1,37 @@
+---
+layout: default
+permalink: /privacy
+title: Privacy Notice
+description: "How Obvious Ridge Route handles your information: no cookies or tracking, a contact form delivered by Formspree, and a site hosted on GitHub Pages."
+last_modified_at: 2026-12-03
+---
+{%- assign privacy = site.data.privacy -%}
+
+<article class="policy-page">
+  <header class="case-hero">
+    <div class="case-hero__ridge" aria-hidden="true"></div>
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ '/' | relative_url }}">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Privacy</span>
+      </nav>
+      <h1 class="case-hero__title">{{ privacy.heading }}</h1>
+      <p class="lead case-hero__lead">{{ privacy.lead }}</p>
+      <p class="policy__effective">Effective <time datetime="{{ page.last_modified_at | date: '%Y-%m-%d' }}">{{ page.last_modified_at | date: '%B %-d, %Y' }}</time></p>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="policy glass" data-reveal>
+      {%- for section in privacy.sections %}
+      <section class="policy__section" aria-labelledby="privacy-{{ forloop.index }}">
+        <h2 id="privacy-{{ forloop.index }}">{{ section.title }}</h2>
+        {%- for paragraph in section.paragraphs %}
+        {{ paragraph | markdownify }}
+        {%- endfor %}
+      </section>
+      {%- endfor %}
+    </div>
+  </div>
+</article>

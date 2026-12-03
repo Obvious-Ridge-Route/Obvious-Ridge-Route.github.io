@@ -1539,6 +1539,11 @@
     display: none;
   }
 
+  .form__note a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
   .form__success {
     padding: 1.5rem;
     border: 1px solid rgba(142, 200, 255, 0.4);
@@ -1605,6 +1610,44 @@
     .site-footer__contact {
       text-align: right;
     }
+  }
+
+  /* Privacy notice: one readable column in a single glass panel. */
+  .policy-page {
+    padding-bottom: clamp(3rem, 8vw, 6rem);
+  }
+
+  .policy__effective {
+    @apply text-muted;
+    margin-top: 1.25rem;
+    font-size: 0.9rem;
+  }
+
+  .policy {
+    max-width: 48rem;
+    padding: clamp(1.5rem, 4vw, 3rem);
+  }
+
+  .policy__section + .policy__section {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .policy h2 {
+    font-size: clamp(1.2rem, 2vw, 1.45rem);
+  }
+
+  .policy p {
+    @apply text-muted;
+    margin-top: 0.85rem;
+    line-height: 1.7;
+  }
+
+  .policy a {
+    color: theme('colors.accent');
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   /* Case studies --------------------------------------------------------------- */

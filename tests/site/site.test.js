@@ -283,6 +283,37 @@ describe('page transitions', () => {
   });
 });
 
+describe('privacy notice', () => {
+  it('is linked from every page footer and where the contact form collects details', () => {
+    for (const path of builtPages()) {
+      assert.ok(loadPage(path).document.querySelector('.site-footer a[href="/privacy"]'), `${path} needs the privacy link in its footer`);
+    }
+    assert.ok(loadPage('_site/index.html').document.querySelector('[data-contact-form] .form__note a[href="/privacy"]'));
+  });
+
+  it('shows every section and its effective date', () => {
+    const { document } = loadPage('_site/privacy.html');
+    const titles = [...document.querySelectorAll('.policy h2')].map((title) => title.textContent.trim());
+    assert.deepEqual(titles, yaml('_data/privacy.yml').sections.map((section) => section.title));
+    assert.match(document.querySelector('.policy__effective')?.textContent.trim() ?? '', /^Effective [A-Z][a-z]+ \d{1,2}, \d{4}$/);
+  });
+
+  it('loads nothing from another site on any page, as the notice says', () => {
+    const origin = new URL(config().url).origin;
+    for (const path of builtPages()) {
+      const { document } = loadPage(path);
+      const loads = [
+        ...[...document.querySelectorAll('script[src], img[src], iframe[src], video[src], audio[src], source[src], embed[src]')].map((element) => element.getAttribute('src')),
+        ...[...document.querySelectorAll('link[href]')].filter((link) => /stylesheet|preload|modulepreload|icon|manifest/.test(link.getAttribute('rel') ?? '')).map((link) => link.getAttribute('href')),
+        ...[...document.querySelectorAll('[srcset]')].flatMap((element) => element.getAttribute('srcset').split(',').map((part) => part.trim().split(/\s+/)[0])),
+      ];
+      for (const url of loads) {
+        if (/^(https?:)?\/\//.test(url)) assert.equal(new URL(url, origin).origin, origin, `${path} loads ${url} from another site`);
+      }
+    }
+  });
+});
+
 describe('case study galleries', () => {
   for (const project of projects().filter((p) => p.gallery?.length)) {
     it(`${project.id} fills every gallery row`, () => {

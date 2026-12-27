@@ -37,6 +37,13 @@ describe('compiled stylesheet', () => {
     assert.match(css, /prefers-reduced-transparency:reduce/);
   });
 
+  it('sweeps no highlight across panels or buttons', () => {
+    const css = read('assets/css/site.css');
+    assert.doesNotMatch(css, /@keyframes sheen/);
+    assert.doesNotMatch(css, /\.sheen:after/);
+    assert.doesNotMatch(read('assets/js/site.js'), /sheen/);
+  });
+
   it('pins the night sky to the full screen height, with the photo as the fallback', () => {
     const css = read('assets/css/site.css');
     assert.match(css, /\.sky-stage\{display:none\}/, 'the sky stays hidden without JavaScript');
@@ -90,7 +97,7 @@ describe('compiled stylesheet', () => {
     assert.match(glow, /transition:opacity \.45s ease(;|$)/, 'only its opacity transitions, so it never sweeps in');
     assert.match(glow, /z-index:-1/, 'it sits behind the panel content');
     assert.match(css, /\.glass\.sheen\.is-lit:before\{opacity:1;will-change:transform\}/, 'only the lit panel gets its own layer');
-    assert.match(css, /prefers-reduced-motion:reduce\)\{[^@]*\.glass\.sheen:before,[^{]*\{display:none\}/, 'reduced motion turns it off');
+    assert.match(css, /prefers-reduced-motion:reduce\)\{[^@]*\.glass\.sheen:before(,[^{]*)?\{display:none\}/, 'reduced motion turns it off');
   });
 });
 

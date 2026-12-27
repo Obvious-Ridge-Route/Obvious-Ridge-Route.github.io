@@ -227,6 +227,12 @@ export function createQualityGovernor({ maxLevel = 3, window: size = 60 } = {}) 
   };
 }
 
+// Ripples (ripples.js) need WebGL 2 and half-float render targets, and stay off for visitors
+// who ask for less motion or less data.
+export function ripplesAllowed({ webgl2, floatTargets, reduceMotion, saveData }) {
+  return Boolean(webgl2 && floatTargets && !reduceMotion && !saveData);
+}
+
 // stars.bin from scripts/build_sky_data.py: J2000 unit vectors, magnitudes, and colors.
 export function parseStars(buffer) {
   const bytes = new Uint8Array(buffer);

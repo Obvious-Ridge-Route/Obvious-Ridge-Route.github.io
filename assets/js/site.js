@@ -67,23 +67,6 @@ function initReveal() {
   root.classList.add('reveal-ready');
 }
 
-function initSheenOnce() {
-  const panels = document.querySelectorAll('[data-sheen-once]');
-  if (!panels.length || reduceMotion.matches || !('IntersectionObserver' in window)) return;
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-sheening');
-          observer.unobserve(entry.target);
-        }
-      }
-    },
-    { threshold: 0.35 },
-  );
-  panels.forEach((panel) => observer.observe(panel));
-}
-
 // The four Agentic AI steps light up in order as the band scrolls through the viewport.
 function initSteps() {
   const list = document.querySelector('[data-steps]');
@@ -213,7 +196,6 @@ function init() {
   initHeader();
   initMenu();
   initReveal();
-  initSheenOnce();
   initGlassGlow({ onScrollFrame, requestFrame });
   initSteps();
   initRuns();

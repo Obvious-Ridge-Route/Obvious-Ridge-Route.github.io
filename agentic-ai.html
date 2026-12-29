@@ -83,7 +83,7 @@ last_modified_at: 2026-12-03
   <section class="section section--tight" aria-labelledby="faq-title">
     <div class="container">
       <h2 class="case-section-title" id="faq-title" data-reveal>{{ agentic.faq_title }}</h2>
-      <div class="faq glass" data-reveal>
+      <div class="faq glass sheen" data-reveal>
         {%- for item in agentic.faq %}
         <details class="faq__item"{% if forloop.first %} open{% endif %}>
           <summary class="faq__question"><h3>{{ item.question }}</h3></summary>
@@ -96,7 +96,7 @@ last_modified_at: 2026-12-03
 
   <section class="section section--tight">
     <div class="container">
-      <div class="cta-band glass" data-reveal>
+      <div class="cta-band glass sheen" data-reveal>
         <h2>Have work an agent could take on?</h2>
         <p class="lead">Tell us about the documents and the finished result, and we will reply by email.</p>
         <a class="btn btn--primary sheen" href="{{ '/#contact' | relative_url }}">Start a project</a>

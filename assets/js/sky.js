@@ -16,6 +16,7 @@ import {
   parseStars,
   project,
   resolvePlace,
+  ripplesAllowed,
   saturateMatrix,
   scrollToTime,
   sepiaMatrix,
@@ -528,6 +529,8 @@ async function run(stage, canvas, gl, fail) {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const zone = params.get('sky-tz') || Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   const webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+  const saveData = navigator.connection?.saveData === true;
+  const canRipple = ripplesAllowed({ webgl2, floatTargets: webgl2 && gl.getExtension('EXT_color_buffer_float') !== null, reduceMotion, saveData });
   const compiling = compilePrograms(gl, {
     sky: [SKY_VERTEX, SKY_FRAGMENT],
     upsample: [SKY_VERTEX, UPSAMPLE_FRAGMENT],
@@ -608,6 +611,12 @@ async function run(stage, canvas, gl, fail) {
   let layers = null;
   let ownRidge = false;
   const rects = { mountain: null, glow: null };
+  // The water (ripples.js) once started, whether it moved since the last frame, and, while it
+  // moves, the sky picture it bends and when a frame last drew it.
+  let ripples = null;
+  let waves = false;
+  let scene = null;
+  let wavesAt = 0;
 
   function aim() {
     const box = ridgeBox.getBoundingClientRect();
@@ -654,21 +663,27 @@ async function run(stage, canvas, gl, fail) {
     dirty = true;
   }
 
-  function ensureBackground() {
-    const width = Math.ceil(canvas.width / 2);
-    const height = Math.ceil(canvas.height / 2);
-    if (background?.width === width && background.height === height) return background;
-    if (background) {
-      gl.deleteFramebuffer(background.framebuffer);
-      gl.deleteTexture(background.texture);
-    }
+  // An offscreen picture to draw into, reused while its size holds; `target` is freed.
+  function renderTarget(target, width, height) {
+    if (target?.width === width && target.height === height) return target;
+    freeTarget(target);
     const texture = makeTexture(gl, null, { format: gl.RGBA });
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     const framebuffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    background = { framebuffer, texture, width, height };
+    return { framebuffer, texture, width, height };
+  }
+
+  function freeTarget(target) {
+    if (!target) return;
+    gl.deleteFramebuffer(target.framebuffer);
+    gl.deleteTexture(target.texture);
+  }
+
+  function ensureBackground() {
+    background = renderTarget(background, Math.ceil(canvas.width / 2), Math.ceil(canvas.height / 2));
     return background;
   }
 
@@ -695,8 +710,17 @@ async function run(stage, canvas, gl, fail) {
     requestFrame();
   }
 
-  function draw(view) {
+  function draw(view, skyChanged = true) {
     if (gl.isContextLost()) return;
+    const now = view.time ?? performance.now();
+    const moving = ripples?.running(now) ?? false;
+    if (!moving && scene) {
+      freeTarget(scene);
+      scene = null;
+    }
+    const lastScene = scene;
+    if (moving) scene = renderTarget(scene, canvas.width, canvas.height);
+    const paintSky = !moving || skyChanged || scene !== lastScene;
     const scrollable = view.scrollHeight - view.viewportHeight;
     const progress = reduceMotion || scrollable <= 0 ? 0 : view.scrollY / scrollable;
     const ms = scrollToTime(progress, night);
@@ -729,109 +753,116 @@ async function run(stage, canvas, gl, fail) {
       return { alt: apparentAlt, camera: apply(m.camera, enu) };
     }
 
+    // While the water moves, the sky, stars, and Moon are painted into `scene` only when the
+    // sky itself changed; each frame then shows that picture through the water.
     const half = halfBackground;
-    if (half) {
-      const target = ensureBackground();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
-      gl.viewport(0, 0, target.width, target.height);
-    }
-    gl.disable(gl.BLEND);
-    gl.useProgram(sky.program);
-    bindAttribute(gl, sky.attribute('aPos'), triangle, 2);
-    gl.uniform2fv(sky.uniforms.uTan, tangents);
-    gl.uniform1f(sky.uniforms.uDither, half ? 0 : 1);
-    gl.uniform4fv(sky.uniforms.uMoonDisc, scratch.moonDisc);
-    gl.uniformMatrix3fv(sky.uniforms.uCamToJ2000, false, flatInto(scratch.camToJ2000, transpose(m.j2000ToCamera)));
-    gl.uniform3fv(sky.uniforms.uZenith, m.zenith);
-    gl.uniform3fv(sky.uniforms.uSun, sunSeen.camera);
-    gl.uniform1f(sky.uniforms.uSunAlt, sunSeen.alt);
-    gl.uniform3fv(sky.uniforms.uMoon, moonSeen.camera);
-    gl.uniform1f(sky.uniforms.uMoonSky, moonSky);
-    gl.uniform1f(sky.uniforms.uMilkyWay, milkyWayMap ? 0.11 * (1 - smoothstep(-19, -11, sunSeen.alt)) * (1 - 0.8 * moonSky) : 0);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, milkyWayMap);
-    gl.uniform1i(sky.uniforms.uMilkyWayMap, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (half) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.useProgram(upsample.program);
-      bindAttribute(gl, upsample.attribute('aPos'), triangle, 2);
+    const picture = scene?.framebuffer ?? null;
+    if (paintSky) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, half ? ensureBackground().framebuffer : picture);
+      if (half) gl.viewport(0, 0, background.width, background.height);
+      gl.disable(gl.BLEND);
+      gl.useProgram(sky.program);
+      bindAttribute(gl, sky.attribute('aPos'), triangle, 2);
+      gl.uniform2fv(sky.uniforms.uTan, tangents);
+      gl.uniform1f(sky.uniforms.uDither, half ? 0 : 1);
+      gl.uniform4fv(sky.uniforms.uMoonDisc, scratch.moonDisc);
+      gl.uniformMatrix3fv(sky.uniforms.uCamToJ2000, false, flatInto(scratch.camToJ2000, transpose(m.j2000ToCamera)));
+      gl.uniform3fv(sky.uniforms.uZenith, m.zenith);
+      gl.uniform3fv(sky.uniforms.uSun, sunSeen.camera);
+      gl.uniform1f(sky.uniforms.uSunAlt, sunSeen.alt);
+      gl.uniform3fv(sky.uniforms.uMoon, moonSeen.camera);
+      gl.uniform1f(sky.uniforms.uMoonSky, moonSky);
+      gl.uniform1f(sky.uniforms.uMilkyWay, milkyWayMap ? 0.11 * (1 - smoothstep(-19, -11, sunSeen.alt)) * (1 - 0.8 * moonSky) : 0);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, background.texture);
-      gl.uniform1i(upsample.uniforms.uBackground, 0);
+      gl.bindTexture(gl.TEXTURE_2D, milkyWayMap);
+      gl.uniform1i(sky.uniforms.uMilkyWayMap, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (half) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, picture);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(upsample.program);
+        bindAttribute(gl, upsample.attribute('aPos'), triangle, 2);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, background.texture);
+        gl.uniform1i(upsample.uniforms.uBackground, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.useProgram(points.program);
+      gl.uniformMatrix3fv(points.uniforms.uToCamera, false, flatInto(scratch.toCamera, m.j2000ToCamera));
+      gl.uniform3fv(points.uniforms.uZenith, m.zenith);
+      gl.uniform2fv(points.uniforms.uTan, tangents);
+      gl.uniform1f(points.uniforms.uPixelRatio, pixelRatio);
+      gl.uniform1f(points.uniforms.uLimit, limit);
+      gl.uniform1f(points.uniforms.uScale, 1);
+      gl.uniform4fv(points.uniforms.uMoonDisc, scratch.moonDisc);
+      gl.uniform2f(points.uniforms.uViewport, canvas.width, canvas.height);
+      bindAttribute(gl, points.attribute('aDir'), starBuffers.dir, 3);
+      bindAttribute(gl, points.attribute('aMag'), starBuffers.mag, 1);
+      bindAttribute(gl, points.attribute('aColor'), starBuffers.color, 3);
+      gl.drawArrays(gl.POINTS, 0, starCount);
+
+      planets.forEach((planet, i) => {
+        scratch.planetDir.set(planet.j2000, i * 3);
+        scratch.planetMag[i] = planet.magnitude;
+      });
+      gl.bindBuffer(gl.ARRAY_BUFFER, planetBuffers.dir);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, scratch.planetDir);
+      gl.bindBuffer(gl.ARRAY_BUFFER, planetBuffers.mag);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, scratch.planetMag);
+      bindAttribute(gl, points.attribute('aDir'), planetBuffers.dir, 3);
+      bindAttribute(gl, points.attribute('aMag'), planetBuffers.mag, 1);
+      bindAttribute(gl, points.attribute('aColor'), planetBuffers.color, 3);
+      gl.drawArrays(gl.POINTS, 0, planets.length);
+
+      gl.useProgram(disk.program);
+      bindAttribute(gl, disk.attribute('aCorner'), quad, 2);
+      const drawDisk = (camera, radius, settings) => {
+        const center = project(camera, tangents);
+        if (!center) return null;
+        const perspective = 1 / Math.max(camera[2], 0.2);
+        const rx = (Math.tan(radius) * perspective) / tangents[0];
+        const ry = (Math.tan(radius) * perspective) / tangents[1];
+        gl.uniform2f(disk.uniforms.uCenter, center.x, center.y);
+        gl.uniform2f(disk.uniforms.uRadius, rx, ry);
+        gl.uniform1f(disk.uniforms.uGlow, settings.glow ?? 0);
+        gl.uniform3fv(disk.uniforms.uGlowColor, settings.color ?? [0, 0, 0]);
+        if (settings.edge !== undefined) gl.uniform1f(disk.uniforms.uEdge, settings.edge);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        return { rx, ry };
+      };
+
+      // The Sun's own glow, once it is near the horizon at dawn.
+      if (sunSeen.alt > -3) drawDisk(sunSeen.camera, SUN_RADIUS * 26, { glow: smoothstep(-3, 1, sunSeen.alt) * 0.9, color: [1.0, 0.82, 0.6] });
+      if (sunSeen.alt > -1) drawDisk(sunSeen.camera, SUN_RADIUS * SUN_SCALE, { glow: 1, color: [1.0, 0.96, 0.86] });
+
+      if (moonShown) {
+        const moonBrightness = (0.35 + 0.65 * phase.fraction) * (1 - 0.5 * twilight) * smoothstep(-1, 6, moonSeen.alt) + 0.25;
+        drawDisk(moonSeen.camera, MOON_HALO, { glow: 0.18 * phase.fraction * moonUp, color: [0.62, 0.7, 0.86] });
+        const pole = apply(m.dateToCamera, [0, 0, 1]);
+        const north = screenDirection(moonSeen.camera, pole, tangents);
+        gl.uniform3fv(disk.uniforms.uLight, moonLight);
+        gl.uniform1f(disk.uniforms.uRotation, Math.atan2(north[0], north[1]));
+        gl.uniform1f(disk.uniforms.uBrightness, Math.min(1, moonBrightness));
+        gl.uniform1f(disk.uniforms.uEarthshine, 0.02 + 0.12 * (1 - phase.fraction) ** 2);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, moonMap);
+        gl.uniform1i(disk.uniforms.uMoonMap, 1);
+        drawDisk(moonSeen.camera, MOON_RADIUS * MOON_SCALE, { edge: moonEdge });
+      }
     }
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    gl.useProgram(points.program);
-    gl.uniformMatrix3fv(points.uniforms.uToCamera, false, flatInto(scratch.toCamera, m.j2000ToCamera));
-    gl.uniform3fv(points.uniforms.uZenith, m.zenith);
-    gl.uniform2fv(points.uniforms.uTan, tangents);
-    gl.uniform1f(points.uniforms.uPixelRatio, pixelRatio);
-    gl.uniform1f(points.uniforms.uLimit, limit);
-    gl.uniform1f(points.uniforms.uScale, 1);
-    gl.uniform4fv(points.uniforms.uMoonDisc, scratch.moonDisc);
-    gl.uniform2f(points.uniforms.uViewport, canvas.width, canvas.height);
-    bindAttribute(gl, points.attribute('aDir'), starBuffers.dir, 3);
-    bindAttribute(gl, points.attribute('aMag'), starBuffers.mag, 1);
-    bindAttribute(gl, points.attribute('aColor'), starBuffers.color, 3);
-    gl.drawArrays(gl.POINTS, 0, starCount);
-
-    planets.forEach((planet, i) => {
-      scratch.planetDir.set(planet.j2000, i * 3);
-      scratch.planetMag[i] = planet.magnitude;
-    });
-    gl.bindBuffer(gl.ARRAY_BUFFER, planetBuffers.dir);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, scratch.planetDir);
-    gl.bindBuffer(gl.ARRAY_BUFFER, planetBuffers.mag);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, scratch.planetMag);
-    bindAttribute(gl, points.attribute('aDir'), planetBuffers.dir, 3);
-    bindAttribute(gl, points.attribute('aMag'), planetBuffers.mag, 1);
-    bindAttribute(gl, points.attribute('aColor'), planetBuffers.color, 3);
-    gl.drawArrays(gl.POINTS, 0, planets.length);
-
-    gl.useProgram(disk.program);
-    bindAttribute(gl, disk.attribute('aCorner'), quad, 2);
-    const drawDisk = (camera, radius, settings) => {
-      const center = project(camera, tangents);
-      if (!center) return null;
-      const perspective = 1 / Math.max(camera[2], 0.2);
-      const rx = (Math.tan(radius) * perspective) / tangents[0];
-      const ry = (Math.tan(radius) * perspective) / tangents[1];
-      gl.uniform2f(disk.uniforms.uCenter, center.x, center.y);
-      gl.uniform2f(disk.uniforms.uRadius, rx, ry);
-      gl.uniform1f(disk.uniforms.uGlow, settings.glow ?? 0);
-      gl.uniform3fv(disk.uniforms.uGlowColor, settings.color ?? [0, 0, 0]);
-      if (settings.edge !== undefined) gl.uniform1f(disk.uniforms.uEdge, settings.edge);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      return { rx, ry };
-    };
-
-    // The Sun's own glow, once it is near the horizon at dawn.
-    if (sunSeen.alt > -3) drawDisk(sunSeen.camera, SUN_RADIUS * 26, { glow: smoothstep(-3, 1, sunSeen.alt) * 0.9, color: [1.0, 0.82, 0.6] });
-    if (sunSeen.alt > -1) drawDisk(sunSeen.camera, SUN_RADIUS * SUN_SCALE, { glow: 1, color: [1.0, 0.96, 0.86] });
-
-    if (moonShown) {
-      const moonBrightness = (0.35 + 0.65 * phase.fraction) * (1 - 0.5 * twilight) * smoothstep(-1, 6, moonSeen.alt) + 0.25;
-      drawDisk(moonSeen.camera, MOON_HALO, { glow: 0.18 * phase.fraction * moonUp, color: [0.62, 0.7, 0.86] });
-      const pole = apply(m.dateToCamera, [0, 0, 1]);
-      const north = screenDirection(moonSeen.camera, pole, tangents);
-      gl.uniform3fv(disk.uniforms.uLight, moonLight);
-      gl.uniform1f(disk.uniforms.uRotation, Math.atan2(north[0], north[1]));
-      gl.uniform1f(disk.uniforms.uBrightness, Math.min(1, moonBrightness));
-      gl.uniform1f(disk.uniforms.uEarthshine, 0.02 + 0.12 * (1 - phase.fraction) ** 2);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, moonMap);
-      gl.uniform1i(disk.uniforms.uMoonMap, 1);
-      drawDisk(moonSeen.camera, MOON_RADIUS * MOON_SCALE, { edge: moonEdge });
+    if (moving) {
+      ripples.bend(now, scene.texture, 0.3 + 0.15 * moonSky, canvas.width, canvas.height);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
     }
 
     // Meteors burn in the air, in front of the Moon and behind the ridge. Scrolling past a
     // meteor's moment starts it, at most two a frame and three at once. Each then plays on its
-    // own clock for under a second, the only time the sky draws without a scroll.
-    const now = view.time ?? performance.now();
+    // own clock for under a second, one of the two times the sky draws without a scroll; the
+    // other is while a ripple fades.
     if (lastSkyMs !== null && ms !== lastSkyMs && level < 2) {
       const aloft = (dir) => dir[0] * m.zenith[0] + dir[1] * m.zenith[1] + dir[2] * m.zenith[2] > 0.035;
       for (const event of crossedMeteors(meteors, lastSkyMs, ms, 2)) {
@@ -862,6 +893,10 @@ async function run(stage, canvas, gl, fail) {
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
       dirty = true;
+      requestFrame();
+    }
+    if (moving) {
+      waves = true;
       requestFrame();
     }
 
@@ -952,16 +987,52 @@ async function run(stage, canvas, gl, fail) {
       } else {
         lastFrame = 0;
       }
-      if (!moved && !dirty) return;
+      const skyChanged = moved || dirty;
+      if (!skyChanged && !waves) return;
+      // The water alone draws at most about 60 frames a second, and only while it keeps time.
+      if (!skyChanged && view.time - wavesAt < 12) {
+        requestFrame();
+        return;
+      }
+      if (ripples?.running(view.time)) {
+        if (!ripples.keepsTime(view.time)) stopRipples();
+      } else {
+        ripples?.rest();
+      }
+      wavesAt = view.time;
       drawnAt = view.scrollY;
       dirty = false;
-      draw(view);
+      waves = false;
+      draw(view, skyChanged);
     },
   });
   window.addEventListener('resize', () => {
     resize();
+    if (ripples && !ripples.resize()) stopRipples();
     requestFrame();
   });
+
+  // Ripples start once the canvas draws the mountain, where ripplesAllowed passed.
+  async function startRipples() {
+    const water = await import('./ripples.js');
+    const programs = await compilePrograms(gl, {
+      step: [water.RIPPLE_VERTEX, water.RIPPLE_FRAGMENT],
+      lens: [water.RIPPLE_VERTEX, water.LENS_FRAGMENT],
+    }).ready();
+    const moved = () => {
+      waves = true;
+      requestFrame();
+    };
+    ripples = water.startRipples({ gl, canvas, programs, triangle, bindAttribute, level: () => level, redraw: moved, trail: params.has('sky-trail') });
+    root.dataset.skyRipples = ripples ? 'on' : 'off';
+  }
+
+  function stopRipples() {
+    ripples.stop();
+    ripples = null;
+    root.dataset.skyRipples = 'off';
+    redraw();
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || fixedNight || Date.now() < night.end + 1800000) return;
     night = nightWindow(Date.now(), place.lat, place.lon);
@@ -984,6 +1055,7 @@ async function run(stage, canvas, gl, fail) {
       .then(() => {
         ownRidge = true;
         redraw();
+        if (canRipple) return startRipples();
       })
       .catch(() => {});
   }
@@ -996,7 +1068,6 @@ async function run(stage, canvas, gl, fail) {
     })
     .catch(() => {});
 
-  const saveData = navigator.connection?.saveData === true;
   if (!saveData) {
     const big = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 && !mobile;
     decodeImage(big ? stage.dataset.skyMilkyway : stage.dataset.skyMilkywaySmall, false)

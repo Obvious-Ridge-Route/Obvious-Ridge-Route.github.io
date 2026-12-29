@@ -283,6 +283,17 @@ describe('page transitions', () => {
   });
 });
 
+describe('moonlight on glass', () => {
+  it('lights every glass panel of text, but not the header, the menu, or image frames', () => {
+    for (const path of builtPages()) {
+      for (const panel of loadPage(path).document.querySelectorAll('.glass')) {
+        if (panel.matches('.site-header__bar, .site-menu, figure.frame')) continue;
+        assert.ok(panel.classList.contains('sheen'), `${path.replace('_site/', '')}: .${[...panel.classList].join('.')} needs sheen to carry the glow`);
+      }
+    }
+  });
+});
+
 describe('privacy notice', () => {
   it('is linked from every page footer and where the contact form collects details', () => {
     for (const path of builtPages()) {

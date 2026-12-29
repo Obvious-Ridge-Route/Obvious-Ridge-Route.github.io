@@ -99,7 +99,7 @@ last_modified_at: 2026-12-03
     </div>
 
     <h3 class="subhead" data-reveal>More work</h3>
-    <ul class="archive glass" data-reveal>
+    <ul class="archive glass sheen" data-reveal>
       {%- for p in archive %}
       <li>
         <a class="archive__row" href="{{ '/' | append: p.id | relative_url }}">
@@ -135,7 +135,7 @@ last_modified_at: 2026-12-03
   <div class="container">
     {%- assign has_form = false -%}
     {%- if site.formspree_id and site.formspree_id != "" -%}{%- assign has_form = true -%}{%- endif -%}
-    <div class="contact glass{% if has_form %} contact--with-form{% endif %}" data-reveal>
+    <div class="contact glass sheen{% if has_form %} contact--with-form{% endif %}" data-reveal>
       <div class="contact__intro">
         <p class="eyebrow">Contact</p>
         <h2 class="contact__title" id="contact-title">Start a project</h2>
